@@ -1143,9 +1143,31 @@ def import_excels():
 
 @cmci_bp.route("/cronograma", methods=["GET"])
 def get_cmci_cronograma():
-    """Retorna el cronograma de actividades e hitos del Mes 1 (29 sep - 29 oct 2026).
+    """Retorna el cronograma de actividades e hitos del Mes 1.
+    Persistido en Base de Datos con soporte multi-tenant por Centro.
     Accesible para todos los roles autorizados (lectura e impresión).
     """
+    tenant_id = getattr(g, "tenant_id", None) or request.args.get("tenant_id", type=int)
+
+    try:
+        from models.cmci import CmciCronograma, CmciCronogramaActivity, CmciCronogramaMilestone
+        from models import db
+
+        crono = None
+        if tenant_id:
+            crono = CmciCronograma.query.filter_by(tenant_id=tenant_id).first()
+        
+        # Fallback al global si el tenant no tiene uno propio específico
+        if not crono:
+            crono = CmciCronograma.query.filter_by(tenant_id=None).first()
+
+        if crono:
+            return jsonify(crono.to_dict()), 200
+
+    except Exception as e:
+        logger.error(f"Error consultando cronograma en BD: {e}")
+
+    # Fallback de seguridad en caso de indisponibilidad de BD
     import os, json
     seed_file = os.path.join(
         os.path.dirname(__file__), "..", "seeds", "cmci", "cmci_cronograma_mes1.json"
@@ -1158,13 +1180,13 @@ def get_cmci_cronograma():
         except Exception as e:
             logger.error(f"Error cargando seed cronograma: {e}")
             return jsonify({"error": "No se pudo leer el cronograma"}), 500
-    return jsonify({"error": "Archivo de cronograma no encontrado"}), 404
+    return jsonify({"error": "Cronograma no encontrado"}), 404
 
 
 @cmci_bp.route("/cronograma", methods=["PUT"])
 @tenant_required
 def update_cmci_cronograma():
-    """Actualiza actividades o hitos del cronograma.
+    """Actualiza actividades o hitos del cronograma en Base de Datos.
     RBAC ESTRICTO: Reservado exclusivamente para 'license_admin' o 'super_admin'.
     Los demás roles reciben HTTP 403 Prohibido.
     """
@@ -1180,16 +1202,91 @@ def update_cmci_cronograma():
     if not body:
         return jsonify({"error": "Payload inválido o vacío"}), 400
 
-    import os, json
-    seed_file = os.path.join(
-        os.path.dirname(__file__), "..", "seeds", "cmci", "cmci_cronograma_mes1.json"
-    )
+    tenant_id = getattr(g, "tenant_id", None) or request.args.get("tenant_id", type=int)
+
     try:
-        with open(seed_file, "w", encoding="utf-8") as f:
-            json.dump(body, f, ensure_ascii=False, indent=2)
-        return jsonify({"message": "Cronograma actualizado exitosamente por Administrador de Licencia", "cronograma": body}), 200
+        from models.cmci import CmciCronograma, CmciCronogramaActivity, CmciCronogramaMilestone
+        from models import db
+
+        crono = None
+        if tenant_id:
+            crono = CmciCronograma.query.filter_by(tenant_id=tenant_id).first()
+        if not crono and not tenant_id:
+            crono = CmciCronograma.query.filter_by(tenant_id=None).first()
+
+        if not crono:
+            crono = CmciCronograma(
+                tenant_id=tenant_id,
+                periodo=body.get("periodo", "Período Operativo"),
+                proyecto=body.get("proyecto", "Proyecto Integral de Gestión"),
+                objetivo=body.get("objetivo", ""),
+                enfoque=body.get("enfoque", "")
+            )
+            db.session.add(crono)
+            db.session.flush()
+        else:
+            if "periodo" in body:
+                crono.periodo = body["periodo"]
+            if "proyecto" in body:
+                crono.proyecto = body["proyecto"]
+            if "objetivo" in body:
+                crono.objetivo = body["objetivo"]
+            if "enfoque" in body:
+                crono.enfoque = body["enfoque"]
+
+        # Actualizar / Reemplazar hitos si vienen en el payload
+        if "hitos" in body and isinstance(body["hitos"], list):
+            CmciCronogramaMilestone.query.filter_by(cronograma_id=crono.id).delete()
+            for h in body["hitos"]:
+                db.session.add(CmciCronogramaMilestone(
+                    cronograma_id=crono.id,
+                    fecha=h.get("fecha", ""),
+                    descripcion=h.get("descripcion", "")
+                ))
+
+        # Actualizar actividades si vienen en el payload
+        if "actividades" in body and isinstance(body["actividades"], list):
+            # Mapear por actividad_num para actualización eficiente
+            existing_acts = {a.actividad_num: a for a in crono.actividades}
+            for act_data in body["actividades"]:
+                num = act_data.get("id") or act_data.get("actividad_num")
+                if num and num in existing_acts:
+                    act_obj = existing_acts[num]
+                    act_obj.tarea = act_data.get("tarea", act_obj.tarea)
+                    act_obj.periodo = act_data.get("periodo", act_obj.periodo)
+                    act_obj.responsable = act_data.get("responsable", act_obj.responsable)
+                    act_obj.apoyo = act_data.get("apoyo", act_obj.apoyo)
+                    act_obj.producto = act_data.get("producto", act_obj.producto)
+                    act_obj.medio_verificacion = act_data.get("medio_verificacion", act_obj.medio_verificacion)
+                    act_obj.estado = act_data.get("estado", act_obj.estado)
+                    act_obj.evidencia_observaciones = act_data.get("evidencia_observaciones", act_obj.evidencia_observaciones)
+                else:
+                    new_num = num or ((max(existing_acts.keys(), default=0)) + 1)
+                    new_act = CmciCronogramaActivity(
+                        cronograma_id=crono.id,
+                        actividad_num=new_num,
+                        tarea=act_data.get("tarea", ""),
+                        periodo=act_data.get("periodo", ""),
+                        responsable=act_data.get("responsable", ""),
+                        apoyo=act_data.get("apoyo", ""),
+                        producto=act_data.get("producto", ""),
+                        medio_verificacion=act_data.get("medio_verificacion", ""),
+                        estado=act_data.get("estado", "PENDIENTE"),
+                        evidencia_observaciones=act_data.get("evidencia_observaciones", "")
+                    )
+                    db.session.add(new_act)
+                    existing_acts[new_num] = new_act
+
+        db.session.commit()
+        return jsonify({
+            "message": "Cronograma actualizado exitosamente en Base de Datos",
+            "cronograma": crono.to_dict()
+        }), 200
+
     except Exception as e:
-        logger.error(f"Error guardando cronograma: {e}")
-        return jsonify({"error": "Error interno al persistir cronograma"}), 500
+        logger.error(f"Error guardando cronograma en BD: {e}")
+        db.session.rollback()
+        return jsonify({"error": f"Error interno al persistir cronograma: {str(e)}"}), 500
+
 
 

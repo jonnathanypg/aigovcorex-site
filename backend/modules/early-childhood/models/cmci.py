@@ -277,3 +277,103 @@ class FoodIntakeReception(db.Model, BaseModel):
             'novedades': self.novedades,
             'is_snapshot': self.is_snapshot,
         }
+
+
+class CmciCronograma(db.Model, BaseModel):
+    """
+    Cronograma de Actividades e Hitos CMCI por Centro / Tenant.
+    Permite aislamiento multi-tenant y auditoría en Base de Datos.
+    """
+    __tablename__ = 'cmci_cronogramas'
+
+    id = db.Column(db.Integer, primary_key=True)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('tenants.id', ondelete='CASCADE'), nullable=True)
+    periodo = db.Column(db.String(255), nullable=False)
+    proyecto = db.Column(db.String(255), nullable=False)
+    objetivo = db.Column(db.Text)
+    enfoque = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+    updated_at = db.Column(db.DateTime, default=db.func.current_timestamp(), onupdate=db.func.current_timestamp())
+
+    tenant = db.relationship('Tenant', foreign_keys=[tenant_id])
+    actividades = db.relationship('CmciCronogramaActivity', backref='cronograma', cascade='all, delete-orphan', order_by='CmciCronogramaActivity.actividad_num')
+    hitos = db.relationship('CmciCronogramaMilestone', backref='cronograma', cascade='all, delete-orphan', order_by='CmciCronogramaMilestone.id')
+
+    __table_args__ = (
+        db.Index('idx_cronograma_tenant', 'tenant_id'),
+    )
+
+    def to_dict(self):
+        centros_list = [self.tenant.name] if self.tenant else ["CMCI Bahía", "CMCI Guasmo", "CMCI Orquídeas"]
+        return {
+            'id': self.id,
+            'tenant_id': self.tenant_id,
+            'periodo': self.periodo,
+            'centros': centros_list,
+            'proyecto': self.proyecto,
+            'objetivo': self.objetivo,
+            'enfoque': self.enfoque,
+            'hitos': [h.to_dict() for h in self.hitos],
+            'actividades': [a.to_dict() for a in self.actividades]
+        }
+
+
+class CmciCronogramaActivity(db.Model, BaseModel):
+    """Actividades del Cronograma Institucional."""
+    __tablename__ = 'cmci_cronograma_actividades'
+
+    id = db.Column(db.Integer, primary_key=True)
+    cronograma_id = db.Column(db.Integer, db.ForeignKey('cmci_cronogramas.id', ondelete='CASCADE'), nullable=False)
+    actividad_num = db.Column(db.Integer, nullable=False)
+    tarea = db.Column(db.Text, nullable=False)
+    periodo = db.Column(db.String(100))
+    responsable = db.Column(db.String(255))
+    apoyo = db.Column(db.String(255))
+    producto = db.Column(db.Text)
+    medio_verificacion = db.Column(db.Text)
+    estado = db.Column(db.String(50), default='PENDIENTE')
+    evidencia_observaciones = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+    updated_at = db.Column(db.DateTime, default=db.func.current_timestamp(), onupdate=db.func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('idx_actividad_cronograma', 'cronograma_id'),
+        db.Index('idx_actividad_estado', 'estado'),
+    )
+
+    def to_dict(self):
+        return {
+            'id': self.actividad_num,
+            'db_id': self.id,
+            'tarea': self.tarea,
+            'periodo': self.periodo or '',
+            'responsable': self.responsable or '',
+            'apoyo': self.apoyo or '',
+            'producto': self.producto or '',
+            'medio_verificacion': self.medio_verificacion or '',
+            'estado': self.estado or 'PENDIENTE',
+            'evidencia_observaciones': self.evidencia_observaciones or ''
+        }
+
+
+class CmciCronogramaMilestone(db.Model, BaseModel):
+    """Hitos clave del Cronograma Institucional."""
+    __tablename__ = 'cmci_cronograma_hitos'
+
+    id = db.Column(db.Integer, primary_key=True)
+    cronograma_id = db.Column(db.Integer, db.ForeignKey('cmci_cronogramas.id', ondelete='CASCADE'), nullable=False)
+    fecha = db.Column(db.String(100), nullable=False)
+    descripcion = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+    __table_args__ = (
+        db.Index('idx_hito_cronograma', 'cronograma_id'),
+    )
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'fecha': self.fecha,
+            'descripcion': self.descripcion
+        }
+

@@ -66,7 +66,7 @@ def init_models():
     from models.cmci import (
         CmciCenter, VulnerabilityAssessment, SocioeconomicAssessment,
         ScoringParams, CountryConfig, DocumentTemplate, MonthlyReport,
-        FoodIntakeReception,
+        FoodIntakeReception, CmciCronograma, CmciCronogramaActivity, CmciCronogramaMilestone,
     )
     
     return {

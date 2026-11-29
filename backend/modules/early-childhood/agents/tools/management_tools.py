@@ -179,63 +179,69 @@ class ManageCronogramaTool(BaseTool):
 
     @graceful_tool
     def _run(self, *args, **kwargs) -> dict:
-        import os, json
         action = kwargs.get('action', 'get')
-        seed_file = os.path.join(
-            os.path.dirname(__file__), "..", "..", "seeds", "cmci", "cmci_cronograma_mes1.json"
-        )
+        tenant_id = kwargs.get('tenant_id')
 
         try:
-            data = {}
-            if os.path.exists(seed_file):
-                with open(seed_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-            else:
-                data = {
-                    "periodo": "Período Operativo Vigente",
-                    "centros": ["Centro Principal"],
-                    "proyecto": "Gestión Integral Institucional",
-                    "objetivo": "Cumplimiento operativo y atención de calidad",
-                    "enfoque": "Gestión por resultados y protección de derechos",
-                    "hitos": [],
-                    "actividades": []
-                }
+            from models.cmci import CmciCronograma, CmciCronogramaActivity, CmciCronogramaMilestone
+            from models import db
+
+            crono = None
+            if tenant_id:
+                crono = CmciCronograma.query.filter_by(tenant_id=tenant_id).first()
+            if not crono:
+                crono = CmciCronograma.query.filter_by(tenant_id=None).first()
 
             if action == 'get':
-                return {
-                    'success': True,
-                    'periodo': data.get('periodo'),
-                    'total_actividades': len(data.get('actividades', [])),
-                    'hitos': data.get('hitos', []),
-                    'actividades': data.get('actividades', [])
-                }
+                if crono:
+                    c_dict = crono.to_dict()
+                    return {
+                        'success': True,
+                        'periodo': c_dict.get('periodo'),
+                        'total_actividades': len(c_dict.get('actividades', [])),
+                        'hitos': c_dict.get('hitos', []),
+                        'actividades': c_dict.get('actividades', [])
+                    }
+                return {'success': False, 'error': 'No se encontró cronograma activo.'}
 
             elif action == 'add_activity':
                 tarea = kwargs.get('tarea') or kwargs.get('actividad')
                 if not tarea:
                     return {'success': False, 'error': 'El campo tarea/actividad es obligatorio.'}
 
-                actividades = data.setdefault('actividades', [])
-                new_id = (max([a.get('id', 0) for a in actividades], default=0) + 1)
-                new_act = {
-                    'id': new_id,
-                    'tarea': tarea,
-                    'periodo': kwargs.get('periodo') or kwargs.get('fecha') or 'En curso',
-                    'responsable': kwargs.get('responsable') or 'Coordinador/a General',
-                    'apoyo': kwargs.get('apoyo') or 'Equipo técnico',
-                    'producto': kwargs.get('producto') or 'Actividad documentada',
-                    'medio_verificacion': kwargs.get('medio_verificacion') or 'Actas y registros',
-                    'estado': kwargs.get('estado') or 'PENDIENTE',
-                    'evidencia_observaciones': kwargs.get('evidencia_observaciones') or kwargs.get('observaciones') or ''
-                }
-                actividades.append(new_act)
-                with open(seed_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
+                if not crono:
+                    crono = CmciCronograma(
+                        tenant_id=tenant_id,
+                        periodo='Período Operativo Vigente',
+                        proyecto='Proyecto Integral de Gestión Institucional',
+                        objetivo='Cumplimiento operativo y atención de calidad',
+                        enfoque='Gestión por resultados'
+                    )
+                    db.session.add(crono)
+                    db.session.flush()
+
+                existing_nums = [a.actividad_num for a in crono.actividades]
+                new_num = max(existing_nums, default=0) + 1
+
+                new_act = CmciCronogramaActivity(
+                    cronograma_id=crono.id,
+                    actividad_num=new_num,
+                    tarea=tarea,
+                    periodo=kwargs.get('periodo') or kwargs.get('fecha') or 'En curso',
+                    responsable=kwargs.get('responsable') or 'Coordinador/a General',
+                    apoyo=kwargs.get('apoyo') or 'Equipo técnico',
+                    producto=kwargs.get('producto') or 'Actividad documentada',
+                    medio_verificacion=kwargs.get('medio_verificacion') or 'Actas y registros',
+                    estado=kwargs.get('estado') or 'PENDIENTE',
+                    evidencia_observaciones=kwargs.get('evidencia_observaciones') or kwargs.get('observaciones') or ''
+                )
+                db.session.add(new_act)
+                db.session.commit()
 
                 return {
                     'success': True,
-                    'message': f'Actividad #{new_id} ("{tarea}") agregada exitosamente al cronograma.',
-                    'actividad': new_act
+                    'message': f'Actividad #{new_num} ("{tarea}") agregada exitosamente al cronograma en Base de Datos.',
+                    'actividad': new_act.to_dict()
                 }
 
             elif action == 'add_milestone':
@@ -244,22 +250,35 @@ class ManageCronogramaTool(BaseTool):
                 if not fecha or not descripcion:
                     return {'success': False, 'error': 'Se requiere fecha y descripción para el hito.'}
 
-                hitos = data.setdefault('hitos', [])
-                new_hito = {'fecha': fecha, 'descripcion': descripcion}
-                hitos.append(new_hito)
-                with open(seed_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
+                if not crono:
+                    crono = CmciCronograma(
+                        tenant_id=tenant_id,
+                        periodo='Período Operativo Vigente',
+                        proyecto='Proyecto Integral de Gestión Institucional',
+                        objetivo='Cumplimiento operativo y atención de calidad',
+                        enfoque='Gestión por resultados'
+                    )
+                    db.session.add(crono)
+                    db.session.flush()
+
+                new_hito = CmciCronogramaMilestone(
+                    cronograma_id=crono.id,
+                    fecha=fecha,
+                    descripcion=descripcion
+                )
+                db.session.add(new_hito)
+                db.session.commit()
 
                 return {
                     'success': True,
-                    'message': f'Hito ("{fecha}: {descripcion}") agregado al cronograma.',
-                    'hito': new_hito
+                    'message': f'Hito ("{fecha}: {descripcion}") agregado al cronograma en Base de Datos.',
+                    'hito': new_hito.to_dict()
                 }
 
             return {'success': False, 'error': f'Acción no reconocida: {action}'}
 
         except Exception as e:
-            return {'success': False, 'error': f'Error al operar en cronograma: {str(e)}'}
+            return {'success': False, 'error': f'Error al operar en cronograma BD: {str(e)}'}
 
 
 

@@ -449,9 +449,21 @@ def approve_application(user, application_id):
         if not child:
             return jsonify({'error': 'Niño no encontrado en la solicitud'}), 404
         
-        # Cambiar status del niño a activo
+        # Cambiar status del niño a activo y asignar fecha de ingreso al servicio (editable o hoy por defecto)
+        enrollment_date_raw = data.get('enrollment_date')
+        if isinstance(enrollment_date_raw, str):
+            enrollment_date_raw = enrollment_date_raw.strip()
+        if enrollment_date_raw:
+            try:
+                parsed_enrollment = datetime.strptime(str(enrollment_date_raw)[:10], '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'error': f'Formato de fecha de ingreso inválido: "{enrollment_date_raw}". Use YYYY-MM-DD'}), 400
+            if child.birth_date and parsed_enrollment < child.birth_date:
+                return jsonify({'error': 'La fecha de ingreso al servicio no puede ser anterior a la fecha de nacimiento'}), 400
+            child.enrollment_date = parsed_enrollment
+        else:
+            child.enrollment_date = date.today()
         child.status = 'activo'
-        child.enrollment_date = date.today()
         
         # Marcar application como aprobada
         application.status = 'approved'

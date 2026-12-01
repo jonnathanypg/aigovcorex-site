@@ -558,6 +558,7 @@ class ReportGenerator:
                 'nombres': child.first_name,
                 'sexo': child.gender.capitalize() if child.gender else '',
                 'fecha_de_nacimiento': child.birth_date.isoformat() if child.birth_date else '',
+                'fecha_de_ingreso': child.enrollment_date.isoformat() if child.enrollment_date else '',
                 'edad': child.age_display,
                 'parentesco': rep.relationship.capitalize() if rep and rep.relationship else '',
                 'representante': rep.full_name if rep else 'N/A',
@@ -580,7 +581,7 @@ class ReportGenerator:
             rows.append(row)
             
         headers = [
-            'N.', 'Centro', 'Cédula ID', 'Apellidos', 'Nombres', 'Sexo', 'Fecha de Nacimiento', 'Edad',
+            'N.', 'Centro', 'Cédula ID', 'Apellidos', 'Nombres', 'Sexo', 'Fecha de Nacimiento', 'Fecha de Ingreso', 'Edad',
             'Representante', 'Parentesco', 'Cédula Rep', 'Teléfono Rep', 'Dirección',
             'Hogar', 'Vínculo Laboral', 'Ingresos', 'Vivienda', 'Zona', 'Etnia', 
             'Discapacidad', 'Detalle Discapacidad', 'Movilidad', 'Riesgos', 'Condición Económica', 'Puntaje'

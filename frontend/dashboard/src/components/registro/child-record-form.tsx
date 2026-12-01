@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { useForm, type UseFormReturn } from 'react-hook-form';
+import { useForm, type FieldErrors, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ export const formSchema = z.object({
   last_name: z.string().min(2, 'El apellido es requerido'),
   cedula: z.string().optional().or(z.literal('')),
   birth_date: z.string().min(1, 'La fecha de nacimiento es requerida'),
+  enrollment_date: z.string().min(1, 'La fecha de ingreso al servicio es requerida'),
   gender: z.enum(['masculino', 'femenino']),
   center_id: z.string().optional(), // For license admins
   status: z.enum(['activo', 'inactivo', 'egresado', 'lista_espera']),
@@ -62,6 +63,21 @@ export const formSchema = z.object({
   special_needs: z.string().optional(),
   has_disability: z.boolean().optional(),
   disability_detail: z.string().optional(),
+}).superRefine((data, ctx) => {
+  if (data.birth_date && data.enrollment_date && data.enrollment_date < data.birth_date) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['enrollment_date'],
+      message: 'La fecha de ingreso al servicio no puede ser anterior a la fecha de nacimiento',
+    });
+  }
+  if (data.status === 'egresado' && data.exit_date && data.enrollment_date && data.exit_date < data.enrollment_date) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['exit_date'],
+      message: 'La fecha de egreso no puede ser anterior a la fecha de ingreso al servicio',
+    });
+  }
 });
 
 export type ChildRecordFormValues = z.infer<typeof formSchema>;
@@ -143,9 +159,22 @@ export function ChildRecordForm({ form, onSubmit, onCancel, isEditing, effective
   );
   const canAssignEducator = isLicenseAdmin || roleName === 'center_coordinator' || roleName === 'coordinator';
 
+  const handleInvalid = (errors: FieldErrors<ChildRecordFormValues>) => {
+    const childFields = ['first_name', 'last_name', 'cedula', 'birth_date', 'enrollment_date', 'gender', 'status', 'center_id', 'exit_date', 'exit_reason', 'exit_notes', 'assigned_group', 'assigned_educator_id'];
+    const familyFields = ['rep_first_name', 'rep_last_name', 'rep_cedula', 'rep_relationship', 'rep_phone', 'rep_email', 'family_address', 'family_city', 'family_sector', 'family_phone_primary', 'emergency_contact_name', 'emergency_contact_phone'];
+    const errorKeys = Object.keys(errors);
+    if (errorKeys.some((k) => childFields.includes(k))) {
+      setActiveTab("child");
+    } else if (errorKeys.some((k) => familyFields.includes(k))) {
+      setActiveTab("family");
+    } else if (errorKeys.length > 0) {
+      setActiveTab("health");
+    }
+  };
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+      <form onSubmit={form.handleSubmit(onSubmit, handleInvalid)} className="space-y-4 py-4">
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-3">
@@ -313,8 +342,8 @@ export function ChildRecordForm({ form, onSubmit, onCancel, isEditing, effective
               </div>
             )}
 
-            {isLicenseAdmin && (
-              <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {isLicenseAdmin && (
                 <FormField
                   control={form.control}
                   name="center_id"
@@ -337,9 +366,27 @@ export function ChildRecordForm({ form, onSubmit, onCancel, isEditing, effective
                     </FormItem>
                   )}
                 />
-                <div></div>
-              </div>
-            )}
+              )}
+
+              <FormField
+                control={form.control}
+                name="enrollment_date"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Fecha de Ingreso al Servicio <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} value={field.value || ''} />
+                    </FormControl>
+                    <p className="text-[11px] text-muted-foreground">
+                      Fecha real de ingreso al centro (se refleja en la constancia oficial).
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             {/* Asignación institucional: Grupo y Educadora */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -617,21 +664,25 @@ export function ChildRecordForm({ form, onSubmit, onCancel, isEditing, effective
           </TabsContent>
         </Tabs>
 
-        <DialogFooter className="mt-6">
+        <DialogFooter className="mt-6 gap-2 sm:gap-0">
           <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
           {activeTab === "child" && (
-            <Button type="button" onClick={() => setActiveTab("family")}>
-              Siguiente
-            </Button>
+            <>
+              <Button type="button" variant={isEditing ? "secondary" : "default"} onClick={() => setActiveTab("family")}>
+                Siguiente
+              </Button>
+              {isEditing && <Button type="submit">Guardar Cambios</Button>}
+            </>
           )}
           {activeTab === "family" && (
             <>
               <Button type="button" variant="ghost" onClick={() => setActiveTab("child")}>
                 Atrás
               </Button>
-              <Button type="button" onClick={() => setActiveTab("health")}>
+              <Button type="button" variant={isEditing ? "secondary" : "default"} onClick={() => setActiveTab("health")}>
                 Siguiente
               </Button>
+              {isEditing && <Button type="submit">Guardar Cambios</Button>}
             </>
           )}
           {activeTab === "health" && (
@@ -639,7 +690,7 @@ export function ChildRecordForm({ form, onSubmit, onCancel, isEditing, effective
               <Button type="button" variant="ghost" onClick={() => setActiveTab("family")}>
                 Atrás
               </Button>
-              <Button type="submit">Guardar Registro</Button>
+              <Button type="submit">{isEditing ? 'Guardar Cambios' : 'Guardar Registro'}</Button>
             </>
           )}
         </DialogFooter>

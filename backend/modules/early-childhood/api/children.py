@@ -8,7 +8,7 @@ from models import db
 from models.child import Child, Family, Representative
 from models.user import User
 from models.tenant import Tenant
-from datetime import datetime
+from datetime import datetime, date
 from sqlalchemy.orm import joinedload
 
 children_bp = Blueprint('children', __name__, url_prefix='/children')
@@ -776,7 +776,17 @@ def create_child():
         except ValueError:
             return jsonify({'error': f'Formato de fecha inválido: "{birth_date_str}". Use YYYY-MM-DD'}), 400
              
-        enrollment_date_str = data.get('enrollment_date', datetime.now().strftime('%Y-%m-%d'))
+        enrollment_date_raw = (data.get('enrollment_date') or '').strip() if isinstance(data.get('enrollment_date'), str) else data.get('enrollment_date')
+        if enrollment_date_raw:
+            try:
+                parsed_enrollment_date = datetime.strptime(str(enrollment_date_raw)[:10], '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'error': f'Formato de fecha de ingreso inválido: "{enrollment_date_raw}". Use YYYY-MM-DD'}), 400
+        else:
+            parsed_enrollment_date = date.today()
+
+        if parsed_enrollment_date < parsed_birth_date:
+            return jsonify({'error': 'La fecha de ingreso al servicio no puede ser anterior a la fecha de nacimiento'}), 400
         
         assigned_educator_id = None
         if _can_assign_educator(current_user) and 'assigned_educator_id' in data and data['assigned_educator_id']:
@@ -828,7 +838,7 @@ def create_child():
             last_name=data['last_name'],
             birth_date=parsed_birth_date,
             gender=gender,
-            enrollment_date=datetime.strptime(enrollment_date_str, '%Y-%m-%d').date(),
+            enrollment_date=parsed_enrollment_date,
             cedula=cedula_val,
             blood_type=data.get('blood_type'),
             allergies=data.get('allergies'),
@@ -935,20 +945,46 @@ def update_child(child_id):
                     val = None
                 setattr(child, field, val)
                 
+        new_birth_date = child.birth_date
         if 'birth_date' in data and data['birth_date']:
-             child.birth_date = datetime.strptime(data['birth_date'], '%Y-%m-%d').date()
-             
-        if 'enrollment_date' in data and data['enrollment_date']:
-             child.enrollment_date = datetime.strptime(data['enrollment_date'], '%Y-%m-%d').date()
+            try:
+                new_birth_date = datetime.strptime(str(data['birth_date'])[:10], '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'error': f'Formato de fecha de nacimiento inválido: "{data["birth_date"]}". Use YYYY-MM-DD'}), 400
 
+        new_enrollment_date = child.enrollment_date
+        if 'enrollment_date' in data:
+            raw_enrollment = data['enrollment_date']
+            if isinstance(raw_enrollment, str):
+                raw_enrollment = raw_enrollment.strip()
+            if raw_enrollment:
+                try:
+                    new_enrollment_date = datetime.strptime(str(raw_enrollment)[:10], '%Y-%m-%d').date()
+                except ValueError:
+                    return jsonify({'error': f'Formato de fecha de ingreso inválido: "{raw_enrollment}". Use YYYY-MM-DD'}), 400
+
+        new_exit_date = child.exit_date
         if 'exit_date' in data:
-             if data['exit_date']:
-                 exit_d = datetime.strptime(data['exit_date'], '%Y-%m-%d').date()
-                 if child.enrollment_date and exit_d < child.enrollment_date:
-                     return jsonify({'error': 'La fecha de egreso no puede ser anterior a la fecha de ingreso'}), 400
-                 child.exit_date = exit_d
-             else:
-                 child.exit_date = None
+            raw_exit = data['exit_date']
+            if isinstance(raw_exit, str):
+                raw_exit = raw_exit.strip()
+            if raw_exit:
+                try:
+                    new_exit_date = datetime.strptime(str(raw_exit)[:10], '%Y-%m-%d').date()
+                except ValueError:
+                    return jsonify({'error': f'Formato de fecha de egreso inválido: "{raw_exit}". Use YYYY-MM-DD'}), 400
+            else:
+                new_exit_date = None
+
+        if new_birth_date and new_enrollment_date and new_enrollment_date < new_birth_date:
+            return jsonify({'error': 'La fecha de ingreso al servicio no puede ser anterior a la fecha de nacimiento'}), 400
+
+        if new_exit_date and new_enrollment_date and new_exit_date < new_enrollment_date:
+            return jsonify({'error': 'La fecha de egreso no puede ser anterior a la fecha de ingreso al servicio'}), 400
+
+        child.birth_date = new_birth_date
+        child.enrollment_date = new_enrollment_date
+        child.exit_date = new_exit_date
 
         # 2. Update or Create Family Fields
         family = child.family

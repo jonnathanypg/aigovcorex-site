@@ -23,17 +23,35 @@ interface CreateEditChildDialogProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-const defaultValues: ChildRecordFormValues = {
+function getTodayLocalISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function toDateInputValue(val?: string | null): string {
+  if (!val) return '';
+  const s = String(val).trim();
+  const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().split('T')[0];
+}
+
+const getDefaultValues = (): ChildRecordFormValues => ({
   first_name: '',
   last_name: '',
   cedula: '',
   birth_date: '',
+  enrollment_date: getTodayLocalISO(),
   gender: 'masculino',
   status: 'activo',
   allergies: '',
   medical_conditions: '',
   special_needs: '',
-};
+});
 
 import { childrenService } from '@/services/children.service';
 import { Loader2 } from 'lucide-react';
@@ -50,7 +68,7 @@ export function CreateEditChildDialog({ children, onSave, recordToEdit, open, on
 
   const form = useForm<ChildRecordFormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: defaultValues,
+    defaultValues: getDefaultValues(),
   });
 
   useEffect(() => {
@@ -73,10 +91,11 @@ export function CreateEditChildDialog({ children, onSave, recordToEdit, open, on
             first_name: child.first_name,
             last_name: child.last_name,
             cedula: child.cedula || '',
-            birth_date: child.birth_date ? new Date(child.birth_date).toISOString().split('T')[0] : '',
+            birth_date: toDateInputValue(child.birth_date),
+            enrollment_date: toDateInputValue(child.enrollment_date) || getTodayLocalISO(),
             gender: child.gender as any,
             status: (child.status || 'activo').toLowerCase() as any,
-            exit_date: (child as any).exit_date ? new Date((child as any).exit_date).toISOString().split('T')[0] : '',
+            exit_date: toDateInputValue((child as any).exit_date),
             exit_reason: (child as any).exit_reason || '',
             exit_notes: (child as any).exit_notes || '',
             assigned_group: child.assigned_group || '',
@@ -109,16 +128,18 @@ export function CreateEditChildDialog({ children, onSave, recordToEdit, open, on
         } catch (error) {
           console.error("Error loading child details:", error);
           form.reset({
-            ...defaultValues,
+            ...getDefaultValues(),
             first_name: recordToEdit.first_name,
-            last_name: recordToEdit.last_name
+            last_name: recordToEdit.last_name,
+            birth_date: toDateInputValue(recordToEdit.birth_date),
+            enrollment_date: toDateInputValue(recordToEdit.enrollment_date) || getTodayLocalISO(),
           });
           setLoadedTenantId(null);
         } finally {
           setIsLoadingDetails(false);
         }
       } else if (isOpen) {
-        form.reset(defaultValues);
+        form.reset(getDefaultValues());
         setLoadedTenantId(null);
       }
     };

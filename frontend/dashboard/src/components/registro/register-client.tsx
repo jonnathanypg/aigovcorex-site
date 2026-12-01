@@ -59,6 +59,13 @@ const statusLabelMap: { [key: string]: string } = {
     eliminado: "Eliminado",
 };
 
+function formatDisplayDate(val?: string | null): string {
+    if (!val) return "—";
+    const m = String(val).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    return String(val);
+}
+
 interface RegisterClientProps {
     readOnly?: boolean;
     tenantId?: number;
@@ -363,6 +370,7 @@ export function RegisterClient({ readOnly = false, tenantId }: RegisterClientPro
                                 <TableHead>Nombre Completo</TableHead>
                                 <TableHead>Educadora Asignada</TableHead>
                                 <TableHead>Edad</TableHead>
+                                <TableHead>Ingreso</TableHead>
                                 <TableHead>Completitud</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
@@ -371,7 +379,7 @@ export function RegisterClient({ readOnly = false, tenantId }: RegisterClientPro
                         <TableBody>
                             {filteredRecords.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="text-center py-4">No se encontraron registros</TableCell>
+                                    <TableCell colSpan={8} className="text-center py-4">No se encontraron registros</TableCell>
                                 </TableRow>
                             ) : filteredRecords.map((record) => {
                                 const comp = getCompleteness(record);
@@ -402,6 +410,7 @@ export function RegisterClient({ readOnly = false, tenantId }: RegisterClientPro
                                             )}
                                         </TableCell>
                                         <TableCell><span className="font-semibold md:hidden mr-2">Edad:</span>{record.age_display}</TableCell>
+                                        <TableCell><span className="font-semibold md:hidden mr-2">Ingreso al servicio:</span>{formatDisplayDate(record.enrollment_date)}</TableCell>
                                         <TableCell><span className="font-semibold md:hidden mr-2">Completitud:</span>{compCell}</TableCell>
                                         <TableCell>
                                             <Badge variant={statusVariantMap[record.status] || 'default'}>
@@ -436,6 +445,7 @@ export function RegisterClient({ readOnly = false, tenantId }: RegisterClientPro
                                             )}
                                         </TableCell>
                                         <TableCell>{record.age_display}</TableCell>
+                                        <TableCell className="whitespace-nowrap font-mono text-xs">{formatDisplayDate(record.enrollment_date)}</TableCell>
                                         <TableCell>{compCell}</TableCell>
                                         <TableCell>
                                             <Badge variant={statusVariantMap[record.status] || 'default'}>
@@ -530,7 +540,7 @@ export function RegisterClient({ readOnly = false, tenantId }: RegisterClientPro
                             <div><span className="text-muted-foreground block text-xs uppercase">Estado</span>{statusLabelMap[viewChild.status] || viewChild.status}</div>
                             <div><span className="text-muted-foreground block text-xs uppercase">Educadora Asignada</span>{getEducatorName(viewChild) ? getEducatorName(viewChild) : "Sin asignar"}</div>
                             <div><span className="text-muted-foreground block text-xs uppercase">Grupo</span>{viewChild.assigned_group || "—"}</div>
-                            <div><span className="text-muted-foreground block text-xs uppercase">Ingreso</span>{viewChild.enrollment_date}</div>
+                            <div><span className="text-muted-foreground block text-xs uppercase">Fecha de Ingreso al Servicio</span>{formatDisplayDate(viewChild.enrollment_date)}</div>
                             <div className="col-span-2"><span className="text-muted-foreground block text-xs uppercase">Completitud</span>{getCompleteness(viewChild).pct}% {getCompleteness(viewChild).complete ? "(completo)" : "(incompleto: salud + IDII + tomas vigentes)"}</div>
                             <div className="col-span-2 flex gap-2 pt-2">
                                 <Link href={`/registro/${viewChild.id}/print`}>

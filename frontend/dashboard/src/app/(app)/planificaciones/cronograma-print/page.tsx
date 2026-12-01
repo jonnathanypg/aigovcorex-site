@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { PrintButton } from "@/components/cmci/print-header";
+import { PrintButton, PrintLetterheadDocument, resolvePrintBannerUrl } from "@/components/cmci/print-header";
 import { cmciService, type CmciCronogramaData } from "@/services/cmci.service";
 import { licenseAdminService } from "@/services/license-admin.service";
-import { resolvePrintBannerUrl } from "@/components/cmci/print-header";
 
 export default function CmciCronogramaPrintPage() {
   return (
@@ -33,9 +32,9 @@ function CmciCronogramaPrintInner() {
   const pctCumplimiento = totalActividades > 0 ? Math.round((ejecutadas / totalActividades) * 100) : 0;
 
   return (
-    <div className="print-letterhead-document bg-white text-black min-h-screen">
+    <div className="print-sheet print-page bg-slate-100 min-h-screen py-6 print:bg-white print:py-0 print:p-0">
       {/* Botón flotante para vista previa en pantalla */}
-      <div className="print:hidden p-4 bg-slate-100 border-b flex justify-between items-center max-w-5xl mx-auto w-full">
+      <div className="print:hidden max-w-[210mm] mx-auto mb-4 flex justify-between items-center bg-white p-3 rounded-lg shadow-sm border border-slate-200">
         <div>
           <h2 className="font-bold text-sm text-slate-800">Vista Oficial Imprimible A4</h2>
           <p className="text-xs text-slate-500">Cronograma de Trabajo y Control de Ejecución — Primer Período CMCI</p>
@@ -43,23 +42,9 @@ function CmciCronogramaPrintInner() {
         <PrintButton />
       </div>
 
-      {/* Cabecera membretada fija por CSS */}
-      {headerUrl && (
-        <div className="print-letterhead-header" aria-hidden="true">
-          <img src={headerUrl} alt="Cabecera oficial" />
-        </div>
-      )}
-
-      {/* Estructura semántica thead / tfoot para respetar encabezado y pie membretado en CADA página sin límite */}
-      <table className="print-letterhead-table w-full">
-        <thead>
-          <tr>
-            <td className="print-letterhead-top-spacer h-[28mm]" />
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="print-letterhead-content px-8 py-2">
+      <div className="max-w-[210mm] mx-auto text-black print:max-w-none print:m-0">
+        <PrintLetterheadDocument headerUrl={headerUrl} footerUrl={footerUrl}>
+          <div>
               {/* Título y Datos Principales */}
               <div className="border-b border-black pb-2 mb-4 text-center">
                 <span className="text-[10px] tracking-widest font-semibold uppercase text-slate-600">
@@ -214,22 +199,9 @@ function CmciCronogramaPrintInner() {
                   Documento oficial emitido conforme a las directrices técnicas del Modelo de Gestión de los Centros Municipales de Cuidado Infantil (CMCI).
                 </p>
               </div>
-            </td>
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr>
-            <td className="print-letterhead-bottom-spacer h-[36mm]" />
-          </tr>
-        </tfoot>
-      </table>
-
-      {/* Pie membretado fijo por CSS */}
-      {footerUrl && (
-        <div className="print-letterhead-footer" aria-hidden="true">
-          <img src={footerUrl} alt="Pie oficial" />
-        </div>
-      )}
+          </div>
+        </PrintLetterheadDocument>
+      </div>
     </div>
   );
 }

@@ -14,6 +14,21 @@ interface MarkAttendanceParams {
     notes?: string;
 }
 
+export interface ResetAttendanceParams {
+    date: string;
+    tenantId?: number | 'all';
+    childId?: number;
+}
+
+export interface ResetAttendanceResponse {
+    message: string;
+    deleted_count: number;
+    child_id?: number;
+    tenant_id?: number;
+    scope?: 'center' | 'global';
+    date: string;
+}
+
 export const attendanceService = {
     async getByDate(date: string, tenantId?: number): Promise<AttendanceRecord[]> {
         let url = `/api/attendance?date=${date}`;
@@ -35,5 +50,17 @@ export const attendanceService = {
             params
         );
         return data.attendance;
+    },
+
+    async reset(params: ResetAttendanceParams): Promise<ResetAttendanceResponse> {
+        const payload: Record<string, any> = { date: params.date };
+        if (params.childId) {
+            payload.child_id = params.childId;
+        }
+        if (params.tenantId !== undefined) {
+            payload.tenant_id = params.tenantId;
+        }
+        const { data } = await api.post<ResetAttendanceResponse>('/api/attendance/reset', payload);
+        return data;
     },
 };

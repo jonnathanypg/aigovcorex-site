@@ -195,3 +195,160 @@ def get_attendance_range():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+
+@attendance_bp.route('/reset', methods=['DELETE', 'POST'])
+@tenant_required
+def reset_attendance():
+    """
+    Reset/delete attendance records.
+    Permissions:
+      - License admin / Super admin / Admin can reset at global level (all license centers),
+        at specific center level, or for an individual child.
+      - Center coordinator / Director can reset for their own tenant or an individual child in their tenant.
+    Query / Body params:
+      - date: YYYY-MM-DD (required)
+      - child_id: Optional ID of child (individual reset)
+      - tenant_id: Optional ID of tenant or 'all' (center or global reset)
+    """
+    try:
+        current_user = TenantContext.get_current_user()
+        data = request.get_json(silent=True) or {}
+        
+        # Date resolution
+        date_str = data.get('date') or request.args.get('date')
+        if not date_str:
+            return jsonify({'error': 'El parámetro date es requerido (formato YYYY-MM-DD)'}), 400
+            
+        try:
+            target_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            return jsonify({'error': 'Formato de fecha inválido. Use YYYY-MM-DD'}), 400
+
+        # Parameter resolution
+        child_id = data.get('child_id') or request.args.get('child_id')
+        if child_id:
+            try:
+                child_id = int(child_id)
+            except (ValueError, TypeError):
+                return jsonify({'error': 'child_id debe ser un entero válido'}), 400
+
+        requested_tenant = data.get('tenant_id') or request.args.get('tenant_id')
+        role_name = current_user.role.name if (current_user.role and hasattr(current_user.role, 'name')) else ''
+
+        # Authorization check
+        allowed_roles = ['super_admin', 'license_admin', 'admin', 'coordinator', 'center_coordinator', 'director']
+        if role_name not in allowed_roles and not is_multi_center_role(current_user):
+            return jsonify({'error': 'No tienes permisos para restablecer registros de asistencia'}), 403
+
+        # Scenario 1: Individual child reset
+        if child_id:
+            child = Child.query.get(child_id)
+            if not child:
+                return jsonify({'error': 'Niño no encontrado'}), 404
+
+            # Verify tenant / license access to this child
+            if is_multi_center_role(current_user):
+                from models.tenant import Tenant
+                from models.license import LicenseAdmin
+                lic_admin = LicenseAdmin.query.filter_by(user_id=current_user.id).first()
+                if lic_admin:
+                    tenant = Tenant.query.get(child.tenant_id)
+                    if not tenant or tenant.license_id != lic_admin.license_id:
+                        return jsonify({'error': 'No tienes acceso a este niño'}), 403
+            else:
+                user_tenant_id = TenantContext.get_current_tenant_id()
+                if child.tenant_id != user_tenant_id:
+                    return jsonify({'error': 'No tienes acceso a los registros de este centro'}), 403
+
+            record = Attendance.query.filter_by(child_id=child_id, date=target_date).first()
+            if not record:
+                return jsonify({
+                    'message': 'No había registro de asistencia para este niño en la fecha indicada',
+                    'deleted_count': 0
+                }), 200
+
+            db.session.delete(record)
+            db.session.commit()
+            return jsonify({
+                'message': f'Registro de asistencia de {child.full_name} restablecido correctamente',
+                'deleted_count': 1,
+                'child_id': child_id,
+                'date': date_str
+            }), 200
+
+        # Scenario 2 & 3: Bulk reset (Center level or Global / All centers in license)
+        # Verify permissions for bulk reset
+        if is_multi_center_role(current_user):
+            from models.tenant import Tenant
+            from models.license import LicenseAdmin
+            lic_admin = LicenseAdmin.query.filter_by(user_id=current_user.id).first()
+            if not lic_admin:
+                return jsonify({'error': 'Administrador de licencia no encontrado'}), 403
+
+            license_tenants = Tenant.query.filter_by(license_id=lic_admin.license_id).all()
+            license_tenant_ids = [t.id for t in license_tenants]
+
+            if requested_tenant and requested_tenant != 'all':
+                try:
+                    target_tenant_id = int(requested_tenant)
+                except ValueError:
+                    return jsonify({'error': 'tenant_id debe ser un entero o "all"'}), 400
+
+                if target_tenant_id not in license_tenant_ids:
+                    return jsonify({'error': 'El centro indicado no pertenece a su licencia'}), 403
+
+                # Reset single center
+                deleted_count = Attendance.query.filter(
+                    Attendance.tenant_id == target_tenant_id,
+                    Attendance.date == target_date
+                ).delete(synchronize_session=False)
+                db.session.commit()
+
+                tenant_obj = next((t for t in license_tenants if t.id == target_tenant_id), None)
+                center_name = tenant_obj.name if tenant_obj else f'Centro #{target_tenant_id}'
+                return jsonify({
+                    'message': f'Asistencia de {center_name} restablecida para la fecha {date_str}',
+                    'deleted_count': deleted_count,
+                    'tenant_id': target_tenant_id,
+                    'scope': 'center',
+                    'date': date_str
+                }), 200
+            else:
+                # Global reset across all centers in the license
+                if not license_tenant_ids:
+                    return jsonify({'message': 'No hay centros asociados a esta licencia', 'deleted_count': 0}), 200
+
+                deleted_count = Attendance.query.filter(
+                    Attendance.tenant_id.in_(license_tenant_ids),
+                    Attendance.date == target_date
+                ).delete(synchronize_session=False)
+                db.session.commit()
+
+                return jsonify({
+                    'message': f'Asistencia global restablecida ({deleted_count} registros) en todos los centros para la fecha {date_str}',
+                    'deleted_count': deleted_count,
+                    'scope': 'global',
+                    'date': date_str
+                }), 200
+        else:
+            # Single tenant coordinator / admin
+            user_tenant_id = TenantContext.get_current_tenant_id()
+            deleted_count = Attendance.query.filter(
+                Attendance.tenant_id == user_tenant_id,
+                Attendance.date == target_date
+            ).delete(synchronize_session=False)
+            db.session.commit()
+
+            return jsonify({
+                'message': f'Asistencia de su centro restablecida ({deleted_count} registros) para la fecha {date_str}',
+                'deleted_count': deleted_count,
+                'tenant_id': user_tenant_id,
+                'scope': 'center',
+                'date': date_str
+            }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Error al restablecer asistencia: {str(e)}'}), 500
+
+

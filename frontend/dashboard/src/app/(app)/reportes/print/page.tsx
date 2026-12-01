@@ -30,19 +30,25 @@ function ReportesPrintInner() {
     ? { inicio: report.start_date, fin: report.end_date }
     : undefined;
   return (
-    <div className="print-sheet print-landscape bg-white text-black p-6 mx-auto">
-      <div className="print:hidden mb-4"><PrintButton /></div>
-      {reportId && (
-        <p className="print:hidden text-xs mb-2 rounded border p-2">
-          Vista previa del reporte #{reportId}{report ? ` — ${report.title} (${report.start_date} al ${report.end_date})` : " (cargando…)"} antes de descargar.
-        </p>
-      )}
-      <PrintHeader
-        title={report ? `Matriz general — ${report.title}` : "Matriz general de usuarios — CMCI"}
-        codigo={reportId ? `reporte-${reportId}` : `corte-${new Date().toISOString().slice(0, 10)}`}
-        fecha={new Date().toISOString().slice(0, 10)}
-        periodo={periodo}
-      />
+    <div className="print-sheet print-landscape bg-slate-100 min-h-screen py-6 print:bg-white print:py-0 print:p-0">
+      <div className="print:hidden max-w-[297mm] mx-auto mb-4 flex justify-between items-center bg-white p-3 rounded-lg shadow-sm border border-slate-200">
+        <div>
+          <h2 className="font-bold text-sm text-slate-800">Vista Oficial Imprimible A4 Horizontal</h2>
+          {reportId && (
+            <p className="text-xs text-slate-500">
+              Reporte #{reportId}{report ? ` — ${report.title} (${report.start_date} al ${report.end_date})` : " (cargando…)"}
+            </p>
+          )}
+        </div>
+        <PrintButton />
+      </div>
+      <div className="max-w-[297mm] w-full mx-auto bg-white text-black shadow-sm border border-slate-200 p-6 print:max-w-none print:shadow-none print:border-none print:p-6">
+        <PrintHeader
+          title={report ? `Matriz general — ${report.title}` : "Matriz general de usuarios — CMCI"}
+          codigo={reportId ? `reporte-${reportId}` : `corte-${new Date().toISOString().slice(0, 10)}`}
+          fecha={new Date().toISOString().slice(0, 10)}
+          periodo={periodo}
+        />
       <table className="w-full text-xs border-collapse mt-3">
         <thead><tr className="border-b-2 border-black">
           {["Z", "Código", "Niño", "Edad", "CMCI", "Fecha", "Total", "Nivel", "Prioridad", "Alerta", "Estado"].map((h) => <th key={h} className="text-left pr-2">{h}</th>)}
@@ -73,6 +79,7 @@ function ReportesPrintInner() {
         </div>
       </div>
       <p className="text-[10px] mt-2 text-center print-only">Firma física en papel fuera del sistema (sin firma electrónica).</p>
+      </div>
     </div>
   );
 }

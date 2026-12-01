@@ -123,22 +123,21 @@ export function PrintHeader({
     <div className="print-header relative z-10">
       {showFooterBanner && footerBannerUrl && (
         <div
-          className="pointer-events-none select-none z-0 overflow-hidden flex items-end justify-center mt-12 mb-2 print:fixed print:inset-x-0 print:bottom-0 print:m-0 opacity-40 print:opacity-90"
-          style={{ maxHeight: "110mm" }}
+          className="pointer-events-none select-none z-0 flex items-end justify-center mt-8 mb-2 print:fixed print:inset-x-0 print:bottom-0 print:m-0 opacity-90 print:opacity-100"
         >
           <img
             src={footerBannerUrl}
             alt="Pie de membrete"
-            className="w-full max-w-[210mm] h-auto object-contain object-bottom"
+            className="w-full max-w-full h-auto max-h-[38mm] object-contain object-bottom block"
           />
         </div>
       )}
       {showHeaderBanner && headerBannerUrl && (
-        <div className="-mx-6 -mt-6 print:-mx-6 print:-mt-6 mb-3 w-[calc(100%+3rem)]">
+        <div className="w-full mb-3 p-0 m-0">
           <img
             src={headerBannerUrl}
             alt="Cabecera Membrete"
-            className="w-full h-auto block m-0 p-0"
+            className="w-full max-w-full h-auto max-h-[35mm] object-contain object-top block m-0 p-0"
           />
         </div>
       )}
@@ -187,13 +186,12 @@ export function PrintFooterBanner() {
 
   return (
     <div
-      className="pointer-events-none select-none overflow-hidden flex items-end justify-center mt-8 print:mt-4 print:relative z-0 opacity-40 print:opacity-95"
-      style={{ maxHeight: "70mm" }}
+      className="pointer-events-none select-none flex items-end justify-center mt-8 print:mt-4 print:relative z-0 opacity-90 print:opacity-100 w-full"
     >
       <img
         src={footerBannerUrl}
         alt="Pie de membrete"
-        className="w-full max-w-[210mm] h-auto object-contain object-bottom"
+        className="w-full max-w-full h-auto max-h-[38mm] object-contain object-bottom block"
       />
     </div>
   );

@@ -243,7 +243,7 @@ export default function FichaVulnerabilidadPrintPage({ params }: { params?: { id
             </div>
 
             {/* Page break for D5-D8 */}
-            <div className="page-break-before mb-4">
+            <div className="mt-4 mb-4">
               {/* Encabezado continuación */}
               <div className="border-b-2 border-black pb-1 mb-2 flex justify-between items-end">
                 <div>

@@ -346,8 +346,8 @@ export default function InformeActividadesPrintPage({
             </div>
 
             {/* 2.1. Nómina Oficial de Niñas y Niños bajo Cobertura al Corte */}
-            <div className="break-inside-avoid">
-              <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide flex justify-between items-center">
+            <div>
+              <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide flex justify-between items-center break-after-avoid">
                 <span>
                   2.1 · NÓMINA OFICIAL DE NIÑAS Y NIÑOS BAJO COBERTURA AL CORTE (
                   {children.length})
@@ -425,8 +425,8 @@ export default function InformeActividadesPrintPage({
             </div>
 
             {/* 2.2. Niñas y Niños Egresados durante el Período */}
-            <div className="break-inside-avoid">
-              <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide flex justify-between items-center">
+            <div>
+              <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide flex justify-between items-center break-after-avoid">
                 <span>
                   2.2 · NIÑAS Y NIÑOS EGRESADOS DURANTE EL PERÍODO (
                   {egresados.length})

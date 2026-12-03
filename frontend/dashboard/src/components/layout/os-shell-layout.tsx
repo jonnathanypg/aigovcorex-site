@@ -89,6 +89,17 @@ export function OSShellLayout({ children }: { children: React.ReactNode }) {
   const currentMod = OS_MODULES.find(m => m.id === activeModule);
   const isModuleAllowed = !currentMod || isSuperAdmin || hasModule(currentMod.id);
 
+  // Prefetch main routes of enabled modules in the background for instant navigation
+  useEffect(() => {
+    if (licenseLoading) return;
+    OS_MODULES.forEach((mod) => {
+      if (isEducator && mod.id !== 'kindicore') return;
+      if (isSuperAdmin || hasModule(mod.id)) {
+        router.prefetch(mod.href);
+      }
+    });
+  }, [licenseLoading, isEducator, isSuperAdmin, hasModule, router]);
+
   return (
     <div className="os-shell-root flex h-screen w-full overflow-hidden bg-background">
       {/* ── Level 1: Module Rail (Desktop) ── */}

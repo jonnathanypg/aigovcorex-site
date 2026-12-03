@@ -28,32 +28,59 @@ export function SocioeconomicForm() {
   const [cmci, setCmci] = useState(CMCI_LIST[0]);
   const [representante, setRepresentante] = useState("");
   const [telefono, setTelefono] = useState("");
-  const [integrantes, setIntegrantes] = useState(6);
-  const [menores5, setMenores5] = useState(2);
-  const [de5a17, setDe5a17] = useState(2);
-  const [adultos, setAdultos] = useState(2);
+  const [integrantes, setIntegrantes] = useState(1);
+  const [menores5, setMenores5] = useState(0);
+  const [de5a17, setDe5a17] = useState(0);
+  const [adultos, setAdultos] = useState(0);
   const [mayores, setMayores] = useState(0);
   const [discapacidad, setDiscapacidad] = useState(0);
   const [enfermedad, setEnfermedad] = useState(0);
-  const [trabajan, setTrabajan] = useState(1);
-  const [generanIngreso, setGeneranIngreso] = useState(2);
-  const [dormitorios, setDormitorios] = useState(3);
-  const [ingresos, setIngresos] = useState<number[]>([1000, 0, 500, 40, 0, 50, 0, 0]);
-  const [egresos, setEgresos] = useState<number[]>([200, 250, 50, 25, 75, 50, 0, 0, 30, 0]);
+  const [trabajan, setTrabajan] = useState(0);
+  const [generanIngreso, setGeneranIngreso] = useState(0);
+  const [dormitorios, setDormitorios] = useState(1);
+  const [ingresos, setIngresos] = useState<number[]>([0, 0, 0, 0, 0, 0, 0, 0]);
+  const [egresos, setEgresos] = useState<number[]>([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const [tenencia, setTenencia] = useState("Arrendada");
   const [tipoVivienda, setTipoVivienda] = useState("Casa");
   const [situacionLaboral, setSituacionLaboral] = useState("Empleo informal");
   const [educacion, setEducacion] = useState("Secundaria incompleta");
-  const [servicios, setServicios] = useState<boolean[]>([true, true, false, true, true, true]);
+  const [servicios, setServicios] = useState<boolean[]>([false, false, false, false, false, false]);
   const [childId, setChildId] = useState<number | null>(null);
 
-  /** Al seleccionar un niño: precarga datos previos guardados (familia, representante, última ficha + centro + código unificado). */
-  const handleChildSelect = (opt: ChildOption | null, full: ChildFull | null) => {
+  const resetSocioFields = () => {
+    setIntegrantes(1);
+    setMenores5(0);
+    setDe5a17(0);
+    setAdultos(0);
+    setMayores(0);
+    setDiscapacidad(0);
+    setEnfermedad(0);
+    setTrabajan(0);
+    setGeneranIngreso(0);
+    setDormitorios(1);
+    setIngresos([0, 0, 0, 0, 0, 0, 0, 0]);
+    setEgresos([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    setTenencia("Arrendada");
+    setTipoVivienda("Casa");
+    setSituacionLaboral("Empleo informal");
+    setEducacion("Secundaria incompleta");
+    setServicios([false, false, false, false, false, false]);
+  };
+
+  /** Al seleccionar un niño: limpia campos previos y precarga la última ficha socioeconómica real si existe. */
+  const handleChildSelect = async (opt: ChildOption | null, full: ChildFull | null) => {
     if (!opt) {
       setChildId(null);
+      setCodigo("");
+      setNino("");
+      setNacimiento("");
+      setRepresentante("");
+      setTelefono("");
+      resetSocioFields();
       return;
     }
     setChildId(opt.id);
+    resetSocioFields();
 
     // 1. Centro: autoseleccionar desde center_name o tenant_id del niño
     const matchedCenter = findMatchingCmci(opt.center_name, opt.tenant_id, CMCI_LIST);
@@ -72,14 +99,43 @@ export function SocioeconomicForm() {
     const mainRep = reps[0] ?? opt.representative;
     const birth = (full?.child?.birth_date ?? opt.birth_date ?? "") as string;
     setNino(opt.full_name);
-    if (birth) setNacimiento(String(birth).slice(0, 10));
-    if (mainRep) {
-      setRepresentante(mainRep.full_name || representante);
-      if (mainRep.phone) setTelefono(mainRep.phone);
-    }
+    setNacimiento(birth ? String(birth).slice(0, 10) : "");
     const fam = (full?.family ?? {}) as Record<string, unknown>;
-    if (typeof fam.phone_primary === "string" && fam.phone_primary && !telefono) setTelefono(fam.phone_primary as string);
-    toast({ title: "Niño/a vinculado", description: `${opt.full_name} — código ${chosenCode} y centro asignados.` });
+    const repName = mainRep?.full_name || "";
+    const repPhone = mainRep?.phone || (typeof fam.phone_primary === "string" ? fam.phone_primary : "") || "";
+    setRepresentante(repName);
+    setTelefono(repPhone);
+
+    // 3. Precargar última ficha socioeconómica guardada del niño (si existe)
+    try {
+      const prevList = await cmciService.listSocio({ child_id: String(opt.id), per_page: 1 });
+      const last = prevList?.[0];
+      const p = (last?.payload ?? {}) as Partial<SocioInputs>;
+      if (last && p && typeof p === "object") {
+        if (typeof p.integrantes === "number") setIntegrantes(p.integrantes);
+        if (typeof p.menores5 === "number") setMenores5(p.menores5);
+        if (typeof p.de5a17 === "number") setDe5a17(p.de5a17);
+        if (typeof p.adultos === "number") setAdultos(p.adultos);
+        if (typeof p.mayores === "number") setMayores(p.mayores);
+        if (typeof p.discapacidad === "number") setDiscapacidad(p.discapacidad);
+        if (typeof p.enfermedad === "number") setEnfermedad(p.enfermedad);
+        if (typeof p.trabajan === "number") setTrabajan(p.trabajan);
+        if (typeof p.generanIngreso === "number") setGeneranIngreso(p.generanIngreso);
+        if (typeof p.dormitorios === "number") setDormitorios(p.dormitorios);
+        if (Array.isArray(p.ingresos) && p.ingresos.length === 8) setIngresos(p.ingresos.map((n) => Number(n) || 0));
+        if (Array.isArray(p.egresos) && p.egresos.length === 10) setEgresos(p.egresos.map((n) => Number(n) || 0));
+        if (typeof p.tenencia === "string" && p.tenencia) setTenencia(p.tenencia);
+        if (typeof p.tipoVivienda === "string" && p.tipoVivienda) setTipoVivienda(p.tipoVivienda);
+        if (typeof p.situacionLaboral === "string" && p.situacionLaboral) setSituacionLaboral(p.situacionLaboral);
+        if (typeof p.educacion === "string" && p.educacion) setEducacion(p.educacion);
+        if (Array.isArray(p.servicios) && p.servicios.length === 6) setServicios(p.servicios.map(Boolean));
+        toast({ title: "Última ficha cargada", description: `${opt.full_name} — se precargaron los datos de su última ficha socioeconómica.` });
+        return;
+      }
+    } catch {
+      // Si no hay ficha previa o falla la consulta, se mantiene limpio en 0
+    }
+    toast({ title: "Niño/a vinculado", description: `${opt.full_name} — sin ficha socioeconómica previa, formulario listo en blanco.` });
   };
 
   const inputs: SocioInputs = useMemo(() => ({

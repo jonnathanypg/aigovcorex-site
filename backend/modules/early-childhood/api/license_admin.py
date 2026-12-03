@@ -828,6 +828,10 @@ def get_users(license_admin):
         users_list = []
         for user in unique_users:
             user_data = user.to_dict()
+            # Avoid sending multi-MB inline base64 avatars in the list endpoint
+            avatar = user_data.get('avatar_url')
+            if isinstance(avatar, str) and avatar.startswith('data:') and len(avatar) > 2048:
+                user_data['avatar_url'] = None
             user_data['center_name'] = user.tenant.name if user.tenant else "Todos los Centros"
             user_data['role'] = user.role.name if user.role else None
             users_list.append(user_data)

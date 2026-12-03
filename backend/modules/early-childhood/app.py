@@ -26,7 +26,7 @@ def create_app(config_name=None):
     
     # Initialize extensions
     db.init_app(app)
-    CORS(app, origins=config.CORS_ORIGINS)
+    CORS(app, origins=config.CORS_ORIGINS, max_age=86400)
     jwt = JWTManager(app)
     
     # Initialize middleware

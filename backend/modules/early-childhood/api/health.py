@@ -464,6 +464,14 @@ def update_health_record(record_id):
                     value = Decimal(str(value))
                 setattr(record, field, value)
         
+        if 'record_date' in data and data['record_date']:
+            from datetime import date as _date
+            raw_date = data['record_date']
+            if isinstance(raw_date, str):
+                record.record_date = _date.fromisoformat(raw_date.split('T')[0])
+            else:
+                record.record_date = raw_date
+        
         # Recalculate Z-scores if growth record
         if record.record_type == 'crecimiento':
             child = Child.query.get(record.child_id)

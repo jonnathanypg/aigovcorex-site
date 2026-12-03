@@ -266,7 +266,7 @@ export function CreateHealthRecordDialog({ children, onSuccess, recordIdToEdit, 
 
                         {/* Record Date */}
                         <div className="space-y-2">
-                            <Label htmlFor="recordDate">Fecha del Registro</Label>
+                            <Label htmlFor="recordDate">Fecha de atención</Label>
                             <Input
                                 id="recordDate"
                                 type="date"

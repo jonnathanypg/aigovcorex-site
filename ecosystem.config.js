@@ -43,7 +43,7 @@ module.exports = {
       name: "aigovcorex-backend",
       cwd: "./backend/modules/early-childhood",
       script: "./venv/bin/gunicorn",
-      args: "wsgi:app --bind 0.0.0.0:5000 --workers 4 --threads 4 --worker-class gthread --timeout 120",
+      args: "wsgi:app --bind 0.0.0.0:5000 --workers 4 --threads 4 --worker-class gthread --timeout 120 --max-requests 1000 --max-requests-jitter 100",
       interpreter: "none",
       instances: 1,
       autorestart: true,

@@ -523,6 +523,51 @@ def update_milestone(user, milestone_id):
         return jsonify({'error': str(e)}), 500
 
 
+@milestones_bp.route('/child/<int:child_id>/application-date', methods=['PUT'])
+@require_authenticated
+def update_child_application_date(user, child_id):
+    """Update application date (record_date) in batch for a child's IDI application."""
+    db.session.rollback()
+    try:
+        child = Child.query.get(child_id)
+        if not child:
+            return jsonify({'error': 'Niño no encontrado'}), 404
+
+        if not is_multi_center_role(user):
+            if child.tenant_id != user.tenant_id:
+                return jsonify({'error': 'No tienes acceso'}), 403
+            if user.role.name in ['educadora', 'educator'] and child.assigned_educator_id != user.id:
+                return jsonify({'error': 'Solo puede editar hitos de sus niños asignados'}), 403
+
+        data = request.get_json(silent=True) or {}
+        raw_new_date = data.get('record_date') or data.get('application_date')
+        if not raw_new_date:
+            return jsonify({'error': 'record_date es requerido'}), 400
+
+        new_date = date.fromisoformat(str(raw_new_date).split('T')[0])
+        query = Milestone.query.filter_by(child_id=child_id)
+
+        if data.get('from_date'):
+            from_d = date.fromisoformat(str(data['from_date']).split('T')[0])
+            query = query.filter(Milestone.record_date == from_d)
+        if data.get('period'):
+            query = query.filter(Milestone.period == data['period'])
+
+        milestones = query.all()
+        for m in milestones:
+            m.record_date = new_date
+
+        db.session.commit()
+        return jsonify({
+            'message': f'Fecha de aplicación actualizada en {len(milestones)} hitos',
+            'updated_count': len(milestones),
+            'record_date': new_date.isoformat(),
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
 @milestones_bp.route('/<int:milestone_id>', methods=['DELETE'])
 @require_authenticated
 def delete_milestone(user, milestone_id):

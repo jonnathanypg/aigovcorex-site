@@ -78,6 +78,14 @@ export const milestonesService = {
         return data;
     },
 
+    async updateApplicationDate(
+        childId: number,
+        payload: { record_date: string; from_date?: string; period?: string }
+    ): Promise<{ message: string; updated_count: number; record_date: string }> {
+        const { data } = await api.put(`/api/milestones/child/${childId}/application-date`, payload);
+        return data;
+    },
+
     async delete(id: number) {
         await api.delete(`/api/milestones/${id}`);
     },

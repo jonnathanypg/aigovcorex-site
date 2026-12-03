@@ -1021,7 +1021,7 @@ def update_user(license_admin, user_id):
         if not belongs:
             return jsonify({'error': 'Usuario no pertenece a esta licencia'}), 403
             
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         
         allowed_fields = ['first_name', 'last_name', 'email', 'phone', 'cedula', 'is_active']
         
@@ -1066,7 +1066,17 @@ def update_user(license_admin, user_id):
                 # Limpiar asignación de centro (volver a multi-centro)
                 user.tenant_id = None
                 
-        db.session.commit()
+        from sqlalchemy.exc import IntegrityError
+        try:
+            db.session.commit()
+        except IntegrityError as ie:
+            db.session.rollback()
+            err_msg = str(ie.orig) if getattr(ie, 'orig', None) else str(ie)
+            if 'email' in err_msg.lower():
+                return jsonify({'error': 'El correo electrónico ya está registrado por otro usuario'}), 409
+            if 'cedula' in err_msg.lower():
+                return jsonify({'error': 'La cédula de identidad ya está registrada por otro usuario'}), 409
+            return jsonify({'error': 'Conflicto de datos al actualizar el usuario'}), 409
         
         user_data = user.to_dict()
         user_data['center_name'] = user.tenant.name if user.tenant else "Todos los Centros"

@@ -154,6 +154,7 @@ export class BaileysTransporter extends EventEmitter implements LeadExternal {
           sessionInfo.isReady = true;
           sessionInfo.qrSvg = null; // Clear QR once connected
           this.retryCount405.delete(companyId); // Reset retry counter on successful connection
+          this.retryCount408.delete(companyId); // Reset 408 counter on successful connection
 
           // Remove QR file
           if (fs.existsSync(this.getQrFile(companyId))) {
@@ -196,6 +197,13 @@ export class BaileysTransporter extends EventEmitter implements LeadExternal {
           }
 
           if (statusCode === 408) {
+            const isAuthenticated = Boolean(state?.creds?.registered || state?.creds?.me);
+            if (isAuthenticated) {
+              console.log(`[${companyId}] Authenticated session lost connection (408). Reconnecting in 5s...`);
+              setTimeout(() => this.startSession(companyId), 5000);
+              return;
+            }
+
             const retries = (this.retryCount408.get(companyId) || 0) + 1;
             this.retryCount408.set(companyId, retries);
             const MAX_408_RETRIES = 3;

@@ -750,11 +750,23 @@ def dashboard():
 
 # --------------------------- SOCIOECONÓMICA (DB) ---------------------------
 
+def _safe_float(val, default=None):
+    import math
+    if val is None or val == "":
+        return default
+    try:
+        f = float(val)
+        return default if (math.isnan(f) or math.isinf(f)) else f
+    except (TypeError, ValueError):
+        return default
+
+
 def _soc_insert_db(body, data, result, params_version, source):
     """Inserta fila histórica en socioeconomic_assessments (nunca overwrite)."""
     from models import db
     from models.cmci import SocioeconomicAssessment
 
+    db.session.rollback()
     body = body or {}
     data = dict(data) if isinstance(data, dict) else {}
     result = result or {}
@@ -763,13 +775,13 @@ def _soc_insert_db(body, data, result, params_version, source):
     ingresos = data.get("ingresos")
     egresos = data.get("egresos")
     if isinstance(ingresos, (list, tuple)):
-        stored_in = {k: float(ingresos[i] or 0) for i, k in enumerate(SE.INCOME_KEYS) if i < len(ingresos)}
+        stored_in = {k: _safe_float(ingresos[i], 0.0) for i, k in enumerate(SE.INCOME_KEYS) if i < len(ingresos)}
     elif isinstance(ingresos, dict):
         stored_in = dict(ingresos)
     else:
         stored_in = {}
     if isinstance(egresos, (list, tuple)):
-        stored_ex = {k: float(egresos[i] or 0) for i, k in enumerate(SE.EXPENSE_KEYS) if i < len(egresos)}
+        stored_ex = {k: _safe_float(egresos[i], 0.0) for i, k in enumerate(SE.EXPENSE_KEYS) if i < len(egresos)}
     elif isinstance(egresos, dict):
         stored_ex = dict(egresos)
     else:
@@ -781,18 +793,27 @@ def _soc_insert_db(body, data, result, params_version, source):
         "data": data, "result": result,
     }
     center_id = _resolve_center_id(body)
+    raw_child_id = body.get("child_id")
+    try:
+        child_id = int(raw_child_id) if raw_child_id not in (None, "", "null") else None
+    except (TypeError, ValueError):
+        child_id = None
+    raw_code = body.get("code")
+    safe_code = str(raw_code).strip()[:50] if raw_code else None
+    raw_cls = result.get("classification")
+    safe_cls = str(raw_cls).strip()[:20] if raw_cls else None
     row = SocioeconomicAssessment(
-        child_id=body.get("child_id"), center_id=center_id,
-        code=body.get("code"), assessed_at=day,
+        child_id=child_id, center_id=center_id,
+        code=safe_code, assessed_at=day,
         incomes=stored_in,
         expenses=stored_ex,
-        per_capita=result.get("per_capita"),
-        expense_ratio=result.get("ratio_gasto"),
-        coverage_services=result.get("cobertura_servicios"),
-        dependency=result.get("personas_por_perceptor"),
+        per_capita=_safe_float(result.get("per_capita")),
+        expense_ratio=_safe_float(result.get("ratio_gasto")),
+        coverage_services=_safe_float(result.get("cobertura_servicios")),
+        dependency=_safe_float(result.get("personas_por_perceptor")),
         subscores=result.get("subscores") or {},
-        total=result.get("total") or 0.0,
-        classification=result.get("classification"),
+        total=_safe_float(result.get("total"), 0.0),
+        classification=safe_cls,
     )
     db.session.add(row)
     db.session.commit()
@@ -948,9 +969,11 @@ def socio_create():
     try:
         record = _soc_insert_db(body, data, result, STORE.version, "api")
     except Exception as exc:
-        logger.warning("socio_create: DB no disponible (%s); fallback memoria", exc)
+        logger.exception("socio_create: error guardando ficha socioeconómica en BD: %s", exc)
         _rollback_quiet()
-        record = _soc_create_mem(body, data, result)
+        return jsonify({
+            "error": f"No se pudo guardar la ficha socioeconómica en la base de datos: {str(exc)}"
+        }), 500
     return jsonify(record), 201
 
 

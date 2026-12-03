@@ -412,6 +412,18 @@ def _vuln_base_query(args):
         day, _ = _parse_day(args["to"])
         if day is not None:
             q = q.filter(VulnerabilityAssessment.assessed_at <= day)
+    search_q = (args.get("q") or "").strip()
+    if search_q:
+        from models.child import Child
+        like_pat = f"%{search_q}%"
+        q = q.outerjoin(Child, VulnerabilityAssessment.child_id == Child.id).filter(
+            or_(
+                VulnerabilityAssessment.code.ilike(like_pat),
+                Child.first_name.ilike(like_pat),
+                Child.last_name.ilike(like_pat),
+                Child.cedula.ilike(like_pat),
+            )
+        )
     return q
 
 
@@ -888,6 +900,18 @@ def _soc_base_query(args):
         day, _ = _parse_day(args["to"])
         if day is not None:
             q = q.filter(SocioeconomicAssessment.assessed_at <= day)
+    search_q = (args.get("q") or "").strip()
+    if search_q:
+        from models.child import Child
+        like_pat = f"%{search_q}%"
+        q = q.outerjoin(Child, SocioeconomicAssessment.child_id == Child.id).filter(
+            or_(
+                SocioeconomicAssessment.code.ilike(like_pat),
+                Child.first_name.ilike(like_pat),
+                Child.last_name.ilike(like_pat),
+                Child.cedula.ilike(like_pat),
+            )
+        )
     return q
 
 

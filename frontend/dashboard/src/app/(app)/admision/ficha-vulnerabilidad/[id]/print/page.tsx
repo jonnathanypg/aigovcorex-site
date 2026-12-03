@@ -12,7 +12,7 @@ import { cmciService, type VulnRecord } from "@/services/cmci.service";
 import { licenseAdminService } from "@/services/license-admin.service";
 import { VULN_DIMS, VULN_INDICATORS } from "@/lib/cmci/params";
 import { computeVulnerability } from "@/lib/cmci/engine";
-import { Loader2, ArrowLeft, AlertCircle, ShieldAlert } from "lucide-react";
+import { Loader2, ArrowLeft, AlertCircle, ShieldAlert, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function FichaVulnerabilidadPrintPage({ params }: { params?: { id: string } }) {
@@ -72,10 +72,10 @@ export default function FichaVulnerabilidadPrintPage({ params }: { params?: { id
       {/* Barra de utilidades fuera de impresión */}
       <div className="print:hidden max-w-[210mm] mx-auto mb-4 flex justify-between items-center bg-white p-3 rounded-lg shadow-sm border border-slate-200">
         <div className="flex items-center gap-3">
-          <Link href={`/admision/ficha-vulnerabilidad/${id}`}>
+          <Link href="/admision/ficha-vulnerabilidad/nueva">
             <Button variant="ghost" size="sm" className="gap-2">
               <ArrowLeft className="h-4 w-4" />
-              Volver a Ficha
+              Volver
             </Button>
           </Link>
           <div>
@@ -83,7 +83,15 @@ export default function FichaVulnerabilidadPrintPage({ params }: { params?: { id
             <p className="text-xs text-slate-500">Expediente Oficial A4 · {rec.codigo}</p>
           </div>
         </div>
-        <PrintButton />
+        <div className="flex items-center gap-2">
+          <Link href={`/admision/ficha-vulnerabilidad/nueva?edit=${id}`}>
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <Pencil className="h-3.5 w-3.5" />
+              Editar ficha
+            </Button>
+          </Link>
+          <PrintButton />
+        </div>
       </div>
 
       <div className="max-w-[210mm] mx-auto text-black text-[10.5px] leading-tight print:max-w-none print:m-0">

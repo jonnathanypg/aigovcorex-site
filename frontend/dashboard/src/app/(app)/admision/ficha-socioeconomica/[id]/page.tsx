@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PrintButton } from "@/components/cmci/print-header";
 import { cmciService, type SocioRecord } from "@/services/cmci.service";
-import { ArrowLeft, Loader2, AlertCircle, Printer, FileText, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Loader2, AlertCircle, Printer, FileText, CheckCircle2, Pencil } from "lucide-react";
 import { SOCIO_WEIGHTS } from "@/lib/cmci/params";
 
 const ING_LABELS = ["Sueldos", "Jornales", "Independiente", "Negocios", "Pensiones", "Bonos", "Ayudas", "Otros"];
@@ -143,10 +143,10 @@ export default function FichaSocioeconomicaDetailPage({ params }: { params?: { i
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-xl border shadow-sm">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Link href="/admision">
+            <Link href="/admision/ficha-socioeconomica/nueva">
               <Button variant="ghost" size="sm" className="gap-1 p-0 h-8 px-2">
                 <ArrowLeft className="h-4 w-4" />
-                Admisión
+                Volver
               </Button>
             </Link>
             <span className="text-muted-foreground text-sm">/ Ficha Socioeconómica #{id}</span>
@@ -159,6 +159,12 @@ export default function FichaSocioeconomicaDetailPage({ params }: { params?: { i
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href={`/admision/ficha-socioeconomica/nueva?edit=${id}`}>
+            <Button variant="outline" className="gap-2">
+              <Pencil className="h-4 w-4" />
+              Editar ficha
+            </Button>
+          </Link>
           <Link href={`/admision/ficha-socioeconomica/${id}/print`}>
             <Button variant="default" className="gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow">
               <Printer className="h-4 w-4" />
@@ -380,8 +386,8 @@ export default function FichaSocioeconomicaDetailPage({ params }: { params?: { i
                 Vista Impresión / PDF Oficial
               </Button>
             </Link>
-            <Link href="/admision">
-              <Button variant="outline">Volver al listado de Admisión</Button>
+            <Link href="/admision/ficha-socioeconomica/nueva">
+              <Button variant="outline">Volver a Ficha Socioeconómica</Button>
             </Link>
           </div>
         </CardContent>

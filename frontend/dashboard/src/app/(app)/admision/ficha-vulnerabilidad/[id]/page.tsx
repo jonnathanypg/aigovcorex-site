@@ -9,7 +9,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cmciService, type VulnRecord } from "@/services/cmci.service";
-import { ArrowLeft, Loader2, AlertCircle, Printer, FileText, ShieldAlert, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Loader2, AlertCircle, Printer, FileText, ShieldAlert, CheckCircle2, Pencil } from "lucide-react";
 import { VULN_DIMS, VULN_INDICATORS } from "@/lib/cmci/params";
 import { computeVulnerability } from "@/lib/cmci/engine";
 
@@ -104,10 +104,10 @@ export default function FichaVulnerabilidadDetailPage({ params }: { params?: { i
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-xl border shadow-sm">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Link href="/admision">
+            <Link href="/admision/ficha-vulnerabilidad/nueva">
               <Button variant="ghost" size="sm" className="gap-1 p-0 h-8 px-2">
                 <ArrowLeft className="h-4 w-4" />
-                Admisión
+                Volver
               </Button>
             </Link>
             <span className="text-muted-foreground text-sm">/ Ficha de Vulnerabilidad #{id}</span>
@@ -120,6 +120,12 @@ export default function FichaVulnerabilidadDetailPage({ params }: { params?: { i
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href={`/admision/ficha-vulnerabilidad/nueva?edit=${id}`}>
+            <Button variant="outline" className="gap-2">
+              <Pencil className="h-4 w-4" />
+              Editar ficha
+            </Button>
+          </Link>
           <Link href={`/admision/ficha-vulnerabilidad/${id}/print`}>
             <Button variant="default" className="gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow">
               <Printer className="h-4 w-4" />
@@ -275,8 +281,8 @@ export default function FichaVulnerabilidadDetailPage({ params }: { params?: { i
                 Vista Impresión / PDF Oficial
               </Button>
             </Link>
-            <Link href="/admision">
-              <Button variant="outline">Volver al listado de Admisión</Button>
+            <Link href="/admision/ficha-vulnerabilidad/nueva">
+              <Button variant="outline">Volver a Ficha de Vulnerabilidad</Button>
             </Link>
           </div>
         </CardContent>

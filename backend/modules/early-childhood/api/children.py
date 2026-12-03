@@ -521,7 +521,10 @@ def get_child(child_id):
                 educator = User.query.get(child.assigned_educator_id)
                 if educator:
                     response['child']['educator_name'] = educator.full_name
-                    response['child']['educator_cedula'] = getattr(educator, 'cedula', None)
+                    response['child']['educator_cedula'] = (getattr(educator, 'cedula', None) or '').strip() or None
+            
+            # Jornada del centro / programa CMCI
+            response['child']['jornada'] = getattr(child, 'jornada', None) or 'Jornada Completa (07:30 – 16:00)'
             
             # Buscar coordinador del centro
             if child.tenant_id:

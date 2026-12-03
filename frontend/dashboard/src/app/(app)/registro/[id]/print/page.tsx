@@ -111,6 +111,7 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
   const educatorName = text(c.educator_name || c.assigned_educator_name);
   const educatorCedula = text(c.educator_cedula);
   const coordinatorName = text(c.coordinator_name);
+  const jornada = text(c.jornada || c.schedule) || "Jornada Completa (07:30 – 16:00)";
 
   // Metadatos institucionales y de proyecto (dinámicos por la licencia del centro del niño)
   const childLicense = data?.license ?? {};
@@ -342,7 +343,7 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
                       <td className="py-0.5 px-2 font-semibold bg-slate-50 border-r border-slate-200">Coordinadora del centro</td>
                       <td className="py-0.5 px-2 font-medium border-r border-slate-200">{coordinatorName}</td>
                       <td className="py-0.5 px-2 font-semibold bg-slate-50 border-r border-slate-200">Jornada</td>
-                      <td className="py-0.5 px-2"></td>
+                      <td className="py-0.5 px-2 font-medium">{jornada}</td>
                     </tr>
                   </tbody>
                 </table>

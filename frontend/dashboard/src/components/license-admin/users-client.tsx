@@ -424,7 +424,14 @@ export function UsersClient() {
                 open={!!userToEdit}
                 onOpenChange={(open) => !open && setUserToEdit(null)}
                 user={userToEdit}
-                onSuccess={loadData}
+                centers={centers}
+                onSuccess={(updatedUser) => {
+                    if (updatedUser) {
+                        setUsers(prev => prev.map(u => u.id === updatedUser.id ? { ...u, ...updatedUser } : u));
+                    } else {
+                        loadData();
+                    }
+                }}
             />
         </div>
     );

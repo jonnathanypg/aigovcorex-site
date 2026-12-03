@@ -27,22 +27,43 @@ interface EditUserDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     user: LicenseUser | null;
-    onSuccess: () => void;
+    centers?: Center[];
+    onSuccess: (updatedUser?: LicenseUser) => void;
 }
 
 const ROLES = [
-    { value: "center_coordinator", label: "Coordinador de Centro" },
-    { value: "educadora", label: "Educadora" },
-    { value: "psicologo", label: "Psicólogo" },
-    { value: "nutricionista", label: "Nutricionista" },
-    { value: "trabajador_social", label: "Trabajador Social" },
-    { value: "medico", label: "Médico" },
-    { value: "administrativo", label: "Administrativo" },
+    { value: "coordinator", label: "Coordinador de Centro" },
+    { value: "educator", label: "Educadora" },
+    { value: "psychologist", label: "Psicólogo" },
+    { value: "nutritionist", label: "Nutricionista" },
+    { value: "social_worker", label: "Trabajador Social" },
+    { value: "doctor", label: "Médico" },
+    { value: "administrative", label: "Administrativo" },
+    { value: "supervisor", label: "Supervisor" },
+    { value: "license_admin", label: "Administrador de Licencia" },
+    { value: "admin", label: "Administrador" },
 ];
 
-export function EditUserDialog({ open, onOpenChange, user, onSuccess }: EditUserDialogProps) {
+const ROLE_ALIASES: Record<string, string> = {
+    center_coordinator: "coordinator",
+    coordinador: "coordinator",
+    educadora: "educator",
+    psicologo: "psychologist",
+    nutricionista: "nutritionist",
+    trabajador_social: "social_worker",
+    medico: "doctor",
+    administrativo: "administrative",
+};
+
+function normalizeRole(role?: string | null): string {
+    if (!role) return "";
+    const key = role.trim().toLowerCase();
+    return ROLE_ALIASES[key] || key;
+}
+
+export function EditUserDialog({ open, onOpenChange, user, centers: centersProp, onSuccess }: EditUserDialogProps) {
     const [isLoading, setIsLoading] = useState(false);
-    const [centers, setCenters] = useState<Center[]>([]);
+    const [centers, setCenters] = useState<Center[]>(centersProp ?? []);
 
     // Only basic fields can be edited here. Password change usually requires separate flow.
     const [formData, setFormData] = useState({
@@ -56,21 +77,29 @@ export function EditUserDialog({ open, onOpenChange, user, onSuccess }: EditUser
     });
 
     useEffect(() => {
+        if (centersProp && centersProp.length > 0) {
+            setCenters(centersProp.filter(c => c.is_active));
+        }
+    }, [centersProp]);
+
+    useEffect(() => {
         if (open) {
-            loadCenters();
+            if (!centersProp || centersProp.length === 0) {
+                loadCenters();
+            }
             if (user) {
                 setFormData({
                     first_name: user.first_name,
                     last_name: user.last_name,
                     cedula: user.cedula || "",
                     email: user.email,
-                    role: user.role,
+                    role: normalizeRole(user.role),
                     center_id: user.tenant_id ? user.tenant_id.toString() : "unassigned",
                     phone: user.phone || ""
                 });
             }
         }
-    }, [open, user]);
+    }, [open, user, centersProp]);
 
     const loadCenters = async () => {
         try {
@@ -104,10 +133,10 @@ export function EditUserDialog({ open, onOpenChange, user, onSuccess }: EditUser
                 payload.center_id = null;
             }
 
-            await licenseAdminService.updateUser(user.id, payload);
+            const res = await licenseAdminService.updateUser(user.id, payload);
             toast.success("Usuario actualizado correctamente");
             onOpenChange(false);
-            onSuccess();
+            onSuccess(res?.user);
         } catch (err: any) {
             console.error("Error updating user:", err);
             toast.error(err.response?.data?.error || "Error al actualizar usuario");

@@ -158,11 +158,22 @@ def get_centers():
         from models.license import License
         license_obj = License.query.get(license_id)
         
+        # Single aggregate query instead of N+1 count per center
+        center_ids = [c.id for c in centers]
+        enrollment_map = {}
+        if center_ids:
+            counts = (
+                db.session.query(Child.tenant_id, func.count(Child.id))
+                .filter(Child.tenant_id.in_(center_ids), Child.status == 'activo')
+                .group_by(Child.tenant_id)
+                .all()
+            )
+            enrollment_map = {tid: cnt for tid, cnt in counts}
+        
         centers_data = []
         for center in centers:
             data = center.to_dict()
-            # Use dynamic count for accuracy
-            data['current_enrollment'] = center.children.filter_by(status='activo').count()
+            data['current_enrollment'] = enrollment_map.get(center.id, 0)
             centers_data.append(data)
         
         return jsonify({
@@ -753,18 +764,27 @@ def get_users(license_admin):
         role_name = request.args.get('role')
         
         from sqlalchemy import or_
+        from sqlalchemy.orm import joinedload
         from models.license import LicenseAdmin
         
         # 1. Query for STAFF (Center-based or Multi-center/Universal)
         # Logic: Users belonging to a Tenant of this License OR linked directly via license_admins
         # EXCLUDING super_admin and license_admin roles
-        staff_query = User.query.outerjoin(Tenant).outerjoin(LicenseAdmin, User.id == LicenseAdmin.user_id).join(Role).filter(
-            or_(
-                Tenant.license_id == license_admin.license_id,
-                LicenseAdmin.license_id == license_admin.license_id
-            ),
-            Role.name.notin_(['super_admin', 'license_admin'])
-        ).distinct()
+        staff_query = (
+            User.query
+            .options(joinedload(User.tenant), joinedload(User.role))
+            .outerjoin(Tenant)
+            .outerjoin(LicenseAdmin, User.id == LicenseAdmin.user_id)
+            .join(Role)
+            .filter(
+                or_(
+                    Tenant.license_id == license_admin.license_id,
+                    LicenseAdmin.license_id == license_admin.license_id
+                ),
+                Role.name.notin_(['super_admin', 'license_admin'])
+            )
+            .distinct()
+        )
         
         if center_id:
             staff_query = staff_query.filter(User.tenant_id == center_id)
@@ -787,7 +807,12 @@ def get_users(license_admin):
                 is_active=True
             ).with_entities(LicenseAdmin.user_id)
             
-            admin_users = User.query.filter(User.id.in_(admin_subquery)).all()
+            admin_users = (
+                User.query
+                .options(joinedload(User.tenant), joinedload(User.role))
+                .filter(User.id.in_(admin_subquery))
+                .all()
+            )
 
         # 3. Combine and Format
         all_users = staff_users + admin_users
@@ -1002,7 +1027,31 @@ def update_user(license_admin, user_id):
         
         for field in allowed_fields:
             if field in data:
-                setattr(user, field, data[field])
+                val = data[field]
+                if field == 'cedula' and isinstance(val, str):
+                    val = val.strip() or None
+                setattr(user, field, val)
+        
+        # Permitir actualizar rol (normalizando alias español/legacy a roles canónicos)
+        if 'role' in data and data['role']:
+            role_aliases = {
+                'center_coordinator': 'coordinator',
+                'coordinador': 'coordinator',
+                'educadora': 'educator',
+                'psicologo': 'psychologist',
+                'nutricionista': 'nutritionist',
+                'trabajador_social': 'social_worker',
+                'medico': 'doctor',
+                'administrativo': 'administrative',
+            }
+            raw_role = str(data['role']).strip().lower()
+            canonical_role = role_aliases.get(raw_role, raw_role)
+            if canonical_role == 'super_admin':
+                return jsonify({'error': 'No está permitido asignar el rol super_admin'}), 403
+            role_obj = Role.query.filter_by(name=canonical_role).first() or Role.query.filter_by(name=raw_role).first()
+            if not role_obj:
+                return jsonify({'error': f'Rol no válido: {data["role"]}'}), 400
+            user.role_id = role_obj.id
         
         # Permitir reasignar centro a roles universales
         if 'center_id' in data:
@@ -1019,9 +1068,13 @@ def update_user(license_admin, user_id):
                 
         db.session.commit()
         
+        user_data = user.to_dict()
+        user_data['center_name'] = user.tenant.name if user.tenant else "Todos los Centros"
+        user_data['role'] = user.role.name if user.role else None
+        
         return jsonify({
             'message': 'Usuario actualizado exitosamente',
-            'user': user.to_dict()
+            'user': user_data
         }), 200
         
     except Exception as e:

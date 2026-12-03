@@ -218,7 +218,7 @@ export function CmciFichaSearchDialog({
                             </Link>
                           </Button>
                           <Button asChild size="sm" variant="outline" className="h-7 px-2 gap-1">
-                            <Link href={`${basePath}/print`} target="_blank">
+                            <Link href={`${basePath}/print`} onClick={() => setOpen(false)}>
                               <Printer className="h-3.5 w-3.5" />
                               Imprimir
                             </Link>

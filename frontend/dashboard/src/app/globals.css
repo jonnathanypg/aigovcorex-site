@@ -602,7 +602,7 @@ textarea:focus {
     height: 32mm !important;
   }
   .print-letterhead-bottom-spacer {
-    height: 44mm !important;
+    height: 48mm !important;
   }
   .print-letterhead-header {
     position: fixed !important;
@@ -704,8 +704,8 @@ textarea:focus {
   .print-a4-page {
     width: 210mm !important;
     min-height: 296mm !important;
-    height: 296mm !important;
-    max-height: 296mm !important;
+    height: auto !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
@@ -714,7 +714,7 @@ textarea:focus {
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     box-sizing: border-box !important;
   }
   .print-a4-page:last-of-type {
@@ -727,7 +727,7 @@ textarea:focus {
   }
   .print-a4-body {
     flex: 1 1 auto !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
   .print-a4-footer {
     margin-top: auto !important;

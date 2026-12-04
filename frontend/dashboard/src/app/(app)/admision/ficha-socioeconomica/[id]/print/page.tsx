@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { PrintButton, PrintA4Page, semaforoBg, resolvePrintBannerUrl } from "@/components/cmci/print-header";
+import { PrintButton, PrintLetterheadDocument, semaforoBg, resolvePrintBannerUrl } from "@/components/cmci/print-header";
 import { cmciService, type SocioRecord } from "@/services/cmci.service";
 import { licenseAdminService } from "@/services/license-admin.service";
 import { Button } from "@/components/ui/button";
@@ -153,11 +153,8 @@ export default function FichaSocioeconomicaPrintPage({ params }: { params?: { id
         </div>
       </div>
 
-      <div className="max-w-[210mm] mx-auto text-black text-[10.5px] leading-tight print:max-w-none print:m-0 space-y-6 print:space-y-0">
-        {/* ═══════════════════════════════════════════════════════════════
-            PÁGINA 1 — Identificación, composición familiar y balance mensual
-            ═══════════════════════════════════════════════════════════════ */}
-        <PrintA4Page headerUrl={headerBannerUrl} footerUrl={footerBannerUrl}>
+      <div className="max-w-[210mm] mx-auto text-black text-[10.5px] leading-tight print:max-w-none print:m-0">
+        <PrintLetterheadDocument headerUrl={headerBannerUrl} footerUrl={footerBannerUrl}>
           <div className="relative z-10">
             {/* Encabezado Superior */}
             <div className="border-b-2 border-black pb-1 mb-1.5">
@@ -168,7 +165,7 @@ export default function FichaSocioeconomicaPrintPage({ params }: { params?: { id
               )}
               <div className="flex justify-between items-center text-[10px] text-slate-600 mt-0.5 font-mono">
                 <span>Centro: <b>{rec.cmci || "CMCI"}</b> · Ficha N.°: <b>{rec.codigo || id}</b></span>
-                <span>Página <b>1</b> de <b>2</b></span>
+                <span>Sección 1 — Datos familiares y balance</span>
               </div>
             </div>
 
@@ -353,15 +350,12 @@ export default function FichaSocioeconomicaPrintPage({ params }: { params?: { id
               </div>
             </div>
           </div>
-        </PrintA4Page>
-
-        {/* ═══════════════════════════════════════════════════════════════
-            PÁGINA 2 — Matriz de dimensiones B62-B68, clasificación y firmas
-            ═══════════════════════════════════════════════════════════════ */}
-        <PrintA4Page headerUrl={headerBannerUrl} footerUrl={footerBannerUrl}>
-          <div className="relative z-10 flex flex-col justify-between h-full">
+          {/* ═══════════════════════════════════════════════════════════════
+              SECCIÓN 2 — Matriz de dimensiones B62-B68, clasificación y firmas
+              ═══════════════════════════════════════════════════════════════ */}
+          <div className="relative z-10 break-before-page">
             <div>
-              {/* Encabezado Continuación Página 2 */}
+              {/* Encabezado Continuación */}
               <div className="border-b-2 border-black pb-1 mb-2">
                 {institutionsHeader && (
                   <div className="text-center font-bold text-xs uppercase tracking-wider text-slate-900">
@@ -370,7 +364,7 @@ export default function FichaSocioeconomicaPrintPage({ params }: { params?: { id
                 )}
                 <div className="flex justify-between items-center text-[10px] text-slate-600 mt-0.5 font-mono">
                   <span>Código: <b>{rec.codigo || id}</b> · Niño/a: <b>{rec.nino}</b></span>
-                  <span>Página <b>2</b> de <b>2</b></span>
+                  <span>Sección 2 — Valoración y firmas</span>
                 </div>
               </div>
 
@@ -476,7 +470,7 @@ export default function FichaSocioeconomicaPrintPage({ params }: { params?: { id
               </p>
             </div>
           </div>
-        </PrintA4Page>
+        </PrintLetterheadDocument>
       </div>
     </div>
   );

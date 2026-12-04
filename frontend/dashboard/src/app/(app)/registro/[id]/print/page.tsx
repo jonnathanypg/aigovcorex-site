@@ -9,7 +9,7 @@
  *   por defecto (vacunas completas, control al día, anemia negativa, IDII acorde, etc.).
  */
 import { useEffect, useState } from "react";
-import { PrintButton, PrintA4Page, semaforoBg } from "@/components/cmci/print-header";
+import { PrintButton, PrintLetterheadDocument, semaforoBg } from "@/components/cmci/print-header";
 import { childrenService } from "@/services/children.service";
 import { licenseAdminService } from "@/services/license-admin.service";
 
@@ -228,10 +228,7 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
         </div>
       ) : (
         <div className="max-w-[210mm] mx-auto text-black text-[11px] leading-tight print:max-w-none print:m-0">
-          {/* ═══════════════════════════════════════════════════════════════
-              PÁGINA 1 — Identificación, centro, familia y nutrición
-              ═══════════════════════════════════════════════════════════════ */}
-          <PrintA4Page headerUrl={headerBannerUrl} footerUrl={footerBannerUrl}>
+          <PrintLetterheadDocument headerUrl={headerBannerUrl} footerUrl={footerBannerUrl}>
             <div className="relative z-10">
               {/* Encabezado Superior: Instituciones Cooperantes Dinámicas */}
               <div className="border-b-2 border-black pb-1 mb-1.5">
@@ -442,16 +439,8 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
                   </tbody>
                 </table>
               </div>
-            </div>
-          </PrintA4Page>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              PÁGINA 2 — Salud, IDII, vulnerabilidad, observaciones y firmas
-              ═══════════════════════════════════════════════════════════════ */}
-          <PrintA4Page headerUrl={headerBannerUrl} footerUrl={footerBannerUrl}>
-            <div className="relative z-10">
-              {/* 5. VALORACIÓN INICIAL — SALUD */}
-              <div className="mb-2 break-inside-avoid">
+              {/* 5. VALORACIÓN INICIAL — SALUD (inicia en nueva página y fluye dinámicamente si es extenso) */}
+              <div className="mb-2 break-before-page">
                 <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9.5px] tracking-wide">
                   5. VALORACIÓN INICIAL — SALUD
                 </div>
@@ -623,7 +612,7 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
                 </div>
               </div>
             </div>
-          </PrintA4Page>
+          </PrintLetterheadDocument>
         </div>
       )}
     </div>

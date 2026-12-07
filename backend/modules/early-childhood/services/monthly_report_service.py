@@ -169,17 +169,33 @@ class MonthlyReportService:
         n_usuarios_atendidos = n_activos + n_egresados
 
         # 4. Casos riesgo: intervenciones + familias con riesgos sociales
+        # Regla CMCI: Las alertas de riesgo social familiar NO corresponden al informe de educadora;
+        # solo aplican a roles técnicos/coordinación y únicamente para familias vinculadas a niños
+        # activos o egresados en el período (nunca registros huérfanos en families).
         interventions = []
         risk_cases = 0
         detalle_riesgo = []
-        if center_id:
+        if center_id and report_type != 'educadora':
             interventions = FamilyIntervention.query.filter(
                 FamilyIntervention.tenant_id == center_id,
                 FamilyIntervention.date >= period_start,
                 FamilyIntervention.date <= period_end,
             ).all()
-            risk_families = Family.query.filter(
-                Family.tenant_id == center_id).all()
+            risk_families = (
+                Family.query.join(Child, Child.family_id == Family.id)
+                .filter(
+                    Family.tenant_id == center_id,
+                    Child.tenant_id == center_id,
+                    (Child.status == 'activo')
+                    | (
+                        (Child.status == 'egresado')
+                        & (Child.exit_date >= period_start)
+                        & (Child.exit_date <= period_end)
+                    ),
+                )
+                .distinct()
+                .all()
+            )
             
             # Recolectar detalle transparente de cada caso de riesgo (ignorando "ninguno")
             _ignore_risks = {'ninguno', 'ninguna', 'no', 'n/a', 'sin riesgo', 'sin riesgos', '-', ''}
@@ -284,12 +300,18 @@ class MonthlyReportService:
 
         # 6. conclusions_auto: template determinista con agregados
         detalle_egresos_texto = f" ({n_activos} activos al corte y {n_egresados} egresados durante el período)" if n_egresados > 0 else f" ({n_activos} activos al corte)"
+        if report_type == 'educadora':
+            riesgo_texto = f"{len(plannings)} planificaciones lúdicas."
+        else:
+            riesgo_texto = (
+                f"{len(plannings)} planificaciones lúdicas, {len(interventions)} intervenciones familiares "
+                f"y se identificaron {risk_cases} casos de riesgo."
+            )
         template = (
             f"Entre el {period_start.isoformat()} y el {period_end.isoformat()}, "
             f"tuvimos el placer de atender a {n_usuarios_atendidos} usuarios{detalle_egresos_texto}, "
             f"logrando una tasa de asistencia del {att_rate}%. Durante este mes, se llevaron a cabo "
-            f"{len(plannings)} planificaciones lúdicas, {len(interventions)} intervenciones familiares "
-            f"y se identificaron {risk_cases} casos de riesgo. Evaluaciones de desarrollo: "
+            f"{riesgo_texto} Evaluaciones de desarrollo: "
             f"{len(milestones)} ({', '.join(f'{k}: {v}' for k, v in by_level.items()) or 'sin registros'}). "
             f"Salud: {health_n} registros. Nutrición: {nutrition_n} registros."
         )
@@ -333,6 +355,7 @@ class MonthlyReportService:
         física educadora + coordinadora + fecha. El frontend la renderiza A4.
         """
         p = report.payload or {}
+        is_educadora = report.report_type == 'educadora'
         return {
             'titulo': p.get('title', ROLE_TITLES.get(report.report_type, 'INFORME MENSUAL')),
             'centro': (p.get('center') or {}).get('name', ''),
@@ -345,8 +368,8 @@ class MonthlyReportService:
                 'egresos_periodo': p.get('n_egresados', len(p.get('egresados_periodo', []))),
                 'planificaciones': p.get('n_planificaciones', 0),
                 'tasa_asistencia': (p.get('asistencia') or {}).get('tasa', 0),
-                'casos_riesgo': p.get('casos_riesgo', 0),
-                'detalle_casos_riesgo': p.get('detalle_casos_riesgo', []),
+                'casos_riesgo': 0 if is_educadora else p.get('casos_riesgo', 0),
+                'detalle_casos_riesgo': [] if is_educadora else p.get('detalle_casos_riesgo', []),
             },
             'egresados_periodo': p.get('egresados_periodo', []),
             'conclusions_auto': report.conclusions_auto or '',

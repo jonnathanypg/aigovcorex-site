@@ -542,7 +542,13 @@ export default function InformeActividadesPage() {
           ) : previewReport ? (
             <div className="space-y-5 py-2 text-sm">
               {/* Summary Badges */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div
+                className={`grid grid-cols-2 ${
+                  (previewReport.report_type || "educadora") === "educadora"
+                    ? "sm:grid-cols-3"
+                    : "sm:grid-cols-4"
+                } gap-2.5`}
+              >
                 <div className="p-2.5 rounded-lg border bg-muted/30 text-center">
                   <p className="text-[11px] text-muted-foreground uppercase font-semibold">Usuarios</p>
                   <p className="text-lg font-bold text-foreground">
@@ -561,21 +567,23 @@ export default function InformeActividadesPage() {
                     {previewReport.print_view?.resumen?.tasa_asistencia || 0}%
                   </p>
                 </div>
-                <div className="p-2.5 rounded-lg border bg-muted/30 text-center">
-                  <p className="text-[11px] text-muted-foreground uppercase font-semibold">Casos Riesgo</p>
-                  <p className="text-lg font-bold text-amber-500">
-                    {(() => {
-                      const rawDetails = previewReport.print_view?.resumen?.detalle_casos_riesgo || previewReport.payload?.detalle_casos_riesgo || [];
-                      if (Array.isArray(rawDetails) && rawDetails.length > 0) {
-                        return rawDetails.filter((d: any) => {
-                          const m = String(d?.motivo ?? "").trim().toLowerCase();
-                          return m && !["ninguno", "ninguna", "no", "n/a", "sin riesgo", "sin riesgos", "-"].includes(m);
-                        }).length;
-                      }
-                      return previewReport.print_view?.resumen?.casos_riesgo || 0;
-                    })()}
-                  </p>
-                </div>
+                {(previewReport.report_type || "educadora") !== "educadora" && (
+                  <div className="p-2.5 rounded-lg border bg-muted/30 text-center">
+                    <p className="text-[11px] text-muted-foreground uppercase font-semibold">Casos Riesgo</p>
+                    <p className="text-lg font-bold text-amber-500">
+                      {(() => {
+                        const rawDetails = previewReport.print_view?.resumen?.detalle_casos_riesgo || previewReport.payload?.detalle_casos_riesgo || [];
+                        if (Array.isArray(rawDetails) && rawDetails.length > 0) {
+                          return rawDetails.filter((d: any) => {
+                            const m = String(d?.motivo ?? "").trim().toLowerCase();
+                            return m && !["ninguno", "ninguna", "no", "n/a", "sin riesgo", "sin riesgos", "-"].includes(m);
+                          }).length;
+                        }
+                        return previewReport.print_view?.resumen?.casos_riesgo || 0;
+                      })()}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* General Metadata */}

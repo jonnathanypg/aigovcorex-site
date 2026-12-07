@@ -102,8 +102,14 @@ export default function InformeActividadesPrintPage({
   const nEgresados = pv.resumen?.egresos_periodo ?? payload.n_egresados ?? egresados.length;
   const nUsuarios = pv.resumen?.usuarios ?? payload.n_usuarios ?? (nActivos + nEgresados);
 
+  const isEducadora =
+    (report.report_type || payload.report_type || "educadora") === "educadora";
+
   // Filtrar casos de riesgo que digan "ninguno" (para informes antiguos ya guardados)
-  const rawRiskDetails: any[] = Array.isArray(pv.resumen?.detalle_casos_riesgo)
+  // En informes de educadora no corresponden alertas de riesgo social familiar
+  const rawRiskDetails: any[] = isEducadora
+    ? []
+    : Array.isArray(pv.resumen?.detalle_casos_riesgo)
     ? pv.resumen.detalle_casos_riesgo
     : Array.isArray(payload.detalle_casos_riesgo)
     ? payload.detalle_casos_riesgo
@@ -114,10 +120,11 @@ export default function InformeActividadesPrintPage({
     return m && !IGNORE_RISK_MOTIVES.has(m);
   });
 
-  const effectiveRiskCount =
-    rawRiskDetails.length > 0
-      ? validRiskDetails.length
-      : Number(pv.resumen?.casos_riesgo || 0);
+  const effectiveRiskCount = isEducadora
+    ? 0
+    : rawRiskDetails.length > 0
+    ? validRiskDetails.length
+    : Number(pv.resumen?.casos_riesgo || 0);
 
   const headerBannerUrl = resolvePrintBannerUrl(orgConfig?.header_banner_path);
   const footerBannerUrl = resolvePrintBannerUrl(orgConfig?.footer_banner_path);
@@ -278,7 +285,11 @@ export default function InformeActividadesPrintPage({
               <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide">
                 2 · RESUMEN OPERATIVO Y COBERTURA DEL PERÍODO
               </div>
-              <div className="grid grid-cols-5 gap-1.5 p-1.5 border border-t-0 border-slate-300 bg-slate-50/50 text-center">
+              <div
+                className={`grid ${
+                  isEducadora ? "grid-cols-4" : "grid-cols-5"
+                } gap-1.5 p-1.5 border border-t-0 border-slate-300 bg-slate-50/50 text-center`}
+              >
                 <div className="border border-slate-300 bg-white py-1 px-1">
                   <p className="text-[7.5px] text-slate-600 uppercase font-semibold leading-tight">
                     Usuarios Atendidos
@@ -317,18 +328,20 @@ export default function InformeActividadesPrintPage({
                     {nEgresados}
                   </p>
                 </div>
-                <div className="border border-slate-300 bg-white py-1 px-1">
-                  <p className="text-[7.5px] text-slate-600 uppercase font-semibold leading-tight">
-                    Alertas / Casos Riesgo
-                  </p>
-                  <p className="text-xs font-extrabold text-amber-700 font-mono leading-none mt-0.5">
-                    {effectiveRiskCount}
-                  </p>
-                </div>
+                {!isEducadora && (
+                  <div className="border border-slate-300 bg-white py-1 px-1">
+                    <p className="text-[7.5px] text-slate-600 uppercase font-semibold leading-tight">
+                      Alertas / Casos Riesgo
+                    </p>
+                    <p className="text-xs font-extrabold text-amber-700 font-mono leading-none mt-0.5">
+                      {effectiveRiskCount}
+                    </p>
+                  </div>
+                )}
               </div>
 
-              {/* Trazabilidad de casos de riesgo (solo si existen motivos reales distintos de "ninguno") */}
-              {validRiskDetails.length > 0 && (
+              {/* Trazabilidad de casos de riesgo (solo para roles técnicos/coordinación y motivos reales) */}
+              {!isEducadora && validRiskDetails.length > 0 && (
                 <div className="border border-t-0 border-slate-300 p-1.5 bg-amber-50/60 text-[8px]">
                   <p className="font-bold text-amber-950 uppercase mb-0.5">
                     ⚠️ Detalle de Casos de Riesgo Identificados (

@@ -249,6 +249,25 @@ class MonthlyReportService:
                 NutritionDaily.date <= period_end,
             ).count()
 
+        def _clean_planning_dict(p_dict):
+            raw = p_dict.get('indicadores_logro')
+            if isinstance(raw, list):
+                import re
+                seen = set()
+                cleaned = []
+                for item in raw:
+                    if not isinstance(item, str):
+                        continue
+                    parts = re.split(r'\s*,\s*(?=Actividad\s+\d+\s*:)|\r?\n+', item)
+                    for part in parts:
+                        norm = re.sub(r'\s{2,}', ' ', re.sub(r'\s+\.', '.', part)).strip()
+                        key = norm.lower().rstrip('. ')
+                        if key and key not in seen:
+                            seen.add(key)
+                            cleaned.append(norm)
+                p_dict['indicadores_logro'] = cleaned
+            return p_dict
+
         center = Tenant.query.get(center_id) if center_id else None
         payload = {
             'report_type': report_type,
@@ -262,7 +281,7 @@ class MonthlyReportService:
             'encabezado_convenio': {
                 'nota': 'Convenio, finalidad, población objetivo y servicios (completar por coordinación)',
             },
-            'planificaciones': [p.to_dict() for p in plannings],
+            'planificaciones': [_clean_planning_dict(p.to_dict()) for p in plannings],
             'n_planificaciones': len(plannings),
             'ninos': [{
                 'id': c.id,

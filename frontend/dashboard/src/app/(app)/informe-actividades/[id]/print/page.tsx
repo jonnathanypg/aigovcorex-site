@@ -31,6 +31,46 @@ const IGNORE_RISK_MOTIVES = new Set([
   "",
 ]);
 
+/**
+ * Normaliza y deduplica indicadores de logro para evitar celdas gigantes
+ * con texto repetido (ej. actividades concatenadas múltiples veces).
+ */
+function formatIndicadores(p: any): string {
+  const rawItems: string[] = [];
+  if (Array.isArray(p?.indicadores_logro)) {
+    for (const item of p.indicadores_logro) {
+      if (typeof item === "string") rawItems.push(item);
+    }
+  } else if (typeof p?.indicadores_logro === "string") {
+    rawItems.push(p.indicadores_logro);
+  } else if (typeof p?.indicador === "string") {
+    rawItems.push(p.indicador);
+  } else if (typeof p?.ambito === "string") {
+    rawItems.push(p.ambito);
+  }
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+
+  for (const raw of rawItems) {
+    // Separar posibles bloques repetidos unidos por " , " o saltos de línea
+    const parts = raw
+      .split(/\s*,\s*(?=Actividad\s+\d+\s*:)|\r?\n+/)
+      .map((s) => s.replace(/\s+\./g, ".").replace(/\s{2,}/g, " ").trim())
+      .filter(Boolean);
+
+    for (const part of parts) {
+      const key = part.toLowerCase().replace(/[.\s]+$/g, "");
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        unique.push(part);
+      }
+    }
+  }
+
+  return unique.length > 0 ? unique.join(" · ") : "En proceso / Ejecutado";
+}
+
 export default function InformeActividadesPrintPage({
   params,
 }: {
@@ -438,7 +478,7 @@ export default function InformeActividadesPrintPage({
             </div>
 
             {/* 2.2. Niñas y Niños Egresados durante el Período */}
-            <div>
+            <div className={egresados.length <= 4 ? "break-inside-avoid" : ""}>
               <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide flex justify-between items-center break-after-avoid">
                 <span>
                   2.2 · NIÑAS Y NIÑOS EGRESADOS DURANTE EL PERÍODO (
@@ -515,8 +555,8 @@ export default function InformeActividadesPrintPage({
               </div>
             </div>
 
-            {/* 3. Experiencias de Aprendizaje y Planificaciones Lúdicas — Flujo Continuo Natural */}
-            <div className="pt-1">
+            {/* 3. Experiencias de Aprendizaje y Planificaciones Lúdicas — Inicio limpio en página nueva para evitar thead huérfano/duplicado */}
+            <div className={plannings.length > 0 ? "pt-1 break-before-page" : "pt-1"}>
               {plannings.length === 0 ? (
                 <div className="break-inside-avoid">
                   <div className="bg-[#1e3a5f] text-white border border-[#1e3a5f] px-2 py-0.5 font-bold uppercase text-[9px] tracking-wide">
@@ -560,26 +600,20 @@ export default function InformeActividadesPrintPage({
                       <th className="border border-slate-300 py-0.5 px-1 text-left w-20">
                         Grupo Etario
                       </th>
-                      <th className="border border-slate-300 py-0.5 px-1.5 text-left w-40">
+                      <th className="border border-slate-300 py-0.5 px-1.5 text-left w-32">
                         Experiencia / Actividad Lúdica
                       </th>
                       <th className="border border-slate-300 py-0.5 px-1.5 text-left">
                         Objetivo de Aprendizaje / Eje de Desarrollo
                       </th>
-                      <th className="border border-slate-300 py-0.5 px-1.5 text-left w-28">
+                      <th className="border border-slate-300 py-0.5 px-1.5 text-left w-36">
                         Indicador / Logro
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {plannings.map((p: any, idx: number) => {
-                      const rawIndicador =
-                        p.indicadores_logro &&
-                        Array.isArray(p.indicadores_logro)
-                          ? p.indicadores_logro.join(", ")
-                          : typeof p.indicadores_logro === "string"
-                          ? p.indicadores_logro
-                          : p.indicador || p.ambito || "En proceso / Ejecutado";
+                      const rawIndicador = formatIndicadores(p);
 
                       return (
                         <tr

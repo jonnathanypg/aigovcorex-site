@@ -85,7 +85,7 @@ def extract_features(form_data, scores=None, subtotals=None, alerts=None):
                                   fd.get("ingreso_total", fd.get("ingreso", 0.0))))
             miembros = _safe_float(fd.get("household_members",
                                    fd.get("miembros_hogar", fd.get("n_miembros", 0.0))))
-            canasta = _safe_float(fd.get("canasta_ref", 220.0)) or 220.0
+            canasta = _safe_float(fd.get("canasta_ref", 800.0)) or 800.0
             if miembros > 0 and ingreso > 0:
                 per_capita_ratio = (ingreso / miembros) / canasta
 

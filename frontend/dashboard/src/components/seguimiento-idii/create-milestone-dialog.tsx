@@ -106,6 +106,8 @@ export function CreateMilestoneDialog({ children, onSuccess, milestoneIdToEdit, 
     };
 
     // Load extra info when child is selected
+    const [childMilestones, setChildMilestones] = useState<Array<{ milestone_description: string; record_date?: string }>>([]);
+
     useEffect(() => {
         if (!childId || !isOpen) return;
         
@@ -116,9 +118,7 @@ export function CreateMilestoneDialog({ children, onSuccess, milestoneIdToEdit, 
                     milestonesService.getByChild(parseInt(childId))
                 ]);
                 setCatalogData(catData.catalog);
-                const existing = new Set<string>();
-                childData.milestones.forEach((m: any) => existing.add(m.milestone_description));
-                setExistingDescriptions(existing);
+                setChildMilestones(childData.milestones || []);
             } catch (err) {
                 console.error("Error loading catalog for dropdown", err);
             }
@@ -126,10 +126,20 @@ export function CreateMilestoneDialog({ children, onSuccess, milestoneIdToEdit, 
         fetchDetails();
     }, [childId, isOpen, keepOpen]);
 
+    // Solo bloquear hitos ya registrados en la MISMA fecha (permite re-evaluaciones en nuevos periodos)
+    const sameDateDescriptions = new Set<string>(
+        childMilestones
+            .filter((m) => {
+                if (!recordDate || !m.record_date) return false;
+                return String(m.record_date).slice(0, 10) === recordDate.slice(0, 10);
+            })
+            .map((m) => m.milestone_description)
+    );
+
     // Available options logic
     const availableOptions = catalogData?.milestones?.[domain] 
         ? catalogData.milestones[domain].filter((item: string) => 
-            !existingDescriptions.has(item) || (milestoneIdToEdit && item === originalDescription)
+            !sameDateDescriptions.has(item) || (milestoneIdToEdit && item === originalDescription)
           )
         : [];
 
@@ -296,7 +306,7 @@ export function CreateMilestoneDialog({ children, onSuccess, milestoneIdToEdit, 
                                     </Select>
                                 ) : (
                                     <div className="text-sm p-3 bg-green-500/10 text-green-600 rounded-md border border-green-500/20">
-                                        ✅ Todos los hitos de esta área ya han sido evaluados.
+                                        ✅ Todos los hitos de esta área ya han sido evaluados en la fecha seleccionada ({recordDate}). Cambia la fecha para registrar una nueva valoración periódica.
                                     </div>
                                 )
                             ) : (

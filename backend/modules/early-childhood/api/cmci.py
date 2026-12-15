@@ -309,23 +309,66 @@ def _vuln_insert_db(body, answers, result, params_version, source):
         "params_version": params_version, "source": source,
         "assessed_at": raw, "result": result,
     }
-    row = VulnerabilityAssessment(
-        child_id=body.get("child_id"), center_id=center_id,
-        code=body.get("code"), assessed_at=day, birth_date=bday,
-        age_months=result.get("age_months"),
-        in_range=(result.get("age_range") != "FUERA DE RANGO"),
-        answers=stored_answers, scores=result.get("scores") or {},
-        subtotals=result.get("subtotals") or {},
-        total=result.get("total") or 0.0, level=result.get("level"),
-        semaphore=result.get("semaphore"),
-        protection_alert=bool(result.get("protection_flag")),
-        priority=result.get("priority"),
-        childcare_need=result.get("childcare_need"),
-        alerts=result.get("alerts") or {},
-        status=body.get("status", "En proceso"),
-        created_by=getattr(getattr(g, "current_user", None), "id", None),
-    )
-    db.session.add(row)
+    raw_child_id = body.get("child_id")
+    try:
+        child_id = int(raw_child_id) if raw_child_id not in (None, "", "null") else None
+    except (TypeError, ValueError):
+        child_id = None
+    raw_rec_id = body.get("id") or body.get("record_id")
+    row = None
+    if not body.get("force_new"):
+        if raw_rec_id not in (None, "", "null"):
+            try:
+                row = VulnerabilityAssessment.query.get(int(raw_rec_id))
+            except (TypeError, ValueError):
+                row = None
+        if row is None and child_id is not None:
+            row = (VulnerabilityAssessment.query
+                   .filter_by(child_id=child_id)
+                   .order_by(VulnerabilityAssessment.id.desc())
+                   .first())
+        if row is None and body.get("code"):
+            row = (VulnerabilityAssessment.query
+                   .filter_by(code=str(body.get("code")).strip())
+                   .order_by(VulnerabilityAssessment.id.desc())
+                   .first())
+    if row is not None:
+        row.child_id = child_id if child_id is not None else row.child_id
+        row.center_id = center_id if center_id is not None else row.center_id
+        row.code = body.get("code") or row.code
+        row.assessed_at = day
+        row.birth_date = bday
+        row.age_months = result.get("age_months")
+        row.in_range = (result.get("age_range") != "FUERA DE RANGO")
+        row.answers = stored_answers
+        row.scores = result.get("scores") or {}
+        row.subtotals = result.get("subtotals") or {}
+        row.total = result.get("total") or 0.0
+        row.level = result.get("level")
+        row.semaphore = result.get("semaphore")
+        row.protection_alert = bool(result.get("protection_flag"))
+        row.priority = result.get("priority")
+        row.childcare_need = result.get("childcare_need")
+        row.alerts = result.get("alerts") or {}
+        row.status = body.get("status", row.status or "En proceso")
+    else:
+        row = VulnerabilityAssessment(
+            child_id=child_id, center_id=center_id,
+            code=body.get("code"), assessed_at=day, birth_date=bday,
+            age_months=result.get("age_months"),
+            in_range=(result.get("age_range") != "FUERA DE RANGO"),
+            answers=stored_answers, scores=result.get("scores") or {},
+            subtotals=result.get("subtotals") or {},
+            total=result.get("total") or 0.0, level=result.get("level"),
+            semaphore=result.get("semaphore"),
+            protection_alert=bool(result.get("protection_flag")),
+            priority=result.get("priority"),
+            childcare_need=result.get("childcare_need"),
+            alerts=result.get("alerts") or {},
+            status=body.get("status", "En proceso"),
+            created_by=getattr(getattr(g, "current_user", None), "id", None),
+        )
+        db.session.add(row)
     db.session.commit()
     return _vuln_to_record(row)
 
@@ -814,20 +857,53 @@ def _soc_insert_db(body, data, result, params_version, source):
     safe_code = str(raw_code).strip()[:50] if raw_code else None
     raw_cls = result.get("classification")
     safe_cls = str(raw_cls).strip()[:20] if raw_cls else None
-    row = SocioeconomicAssessment(
-        child_id=child_id, center_id=center_id,
-        code=safe_code, assessed_at=day,
-        incomes=stored_in,
-        expenses=stored_ex,
-        per_capita=_safe_float(result.get("per_capita")),
-        expense_ratio=_safe_float(result.get("ratio_gasto")),
-        coverage_services=_safe_float(result.get("cobertura_servicios")),
-        dependency=_safe_float(result.get("personas_por_perceptor")),
-        subscores=result.get("subscores") or {},
-        total=_safe_float(result.get("total"), 0.0),
-        classification=safe_cls,
-    )
-    db.session.add(row)
+    raw_rec_id = body.get("id") or body.get("record_id")
+    row = None
+    if not body.get("force_new"):
+        if raw_rec_id not in (None, "", "null"):
+            try:
+                row = SocioeconomicAssessment.query.get(int(raw_rec_id))
+            except (TypeError, ValueError):
+                row = None
+        if row is None and child_id is not None:
+            row = (SocioeconomicAssessment.query
+                   .filter_by(child_id=child_id)
+                   .order_by(SocioeconomicAssessment.id.desc())
+                   .first())
+        if row is None and safe_code:
+            row = (SocioeconomicAssessment.query
+                   .filter_by(code=safe_code)
+                   .order_by(SocioeconomicAssessment.id.desc())
+                   .first())
+    if row is not None:
+        row.child_id = child_id if child_id is not None else row.child_id
+        row.center_id = center_id if center_id is not None else row.center_id
+        row.code = safe_code or row.code
+        row.assessed_at = day
+        row.incomes = stored_in
+        row.expenses = stored_ex
+        row.per_capita = _safe_float(result.get("per_capita"))
+        row.expense_ratio = _safe_float(result.get("ratio_gasto"))
+        row.coverage_services = _safe_float(result.get("cobertura_servicios"))
+        row.dependency = _safe_float(result.get("personas_por_perceptor"))
+        row.subscores = result.get("subscores") or {}
+        row.total = _safe_float(result.get("total"), 0.0)
+        row.classification = safe_cls
+    else:
+        row = SocioeconomicAssessment(
+            child_id=child_id, center_id=center_id,
+            code=safe_code, assessed_at=day,
+            incomes=stored_in,
+            expenses=stored_ex,
+            per_capita=_safe_float(result.get("per_capita")),
+            expense_ratio=_safe_float(result.get("ratio_gasto")),
+            coverage_services=_safe_float(result.get("cobertura_servicios")),
+            dependency=_safe_float(result.get("personas_por_perceptor")),
+            subscores=result.get("subscores") or {},
+            total=_safe_float(result.get("total"), 0.0),
+            classification=safe_cls,
+        )
+        db.session.add(row)
     db.session.commit()
     return _soc_to_record(row)
 

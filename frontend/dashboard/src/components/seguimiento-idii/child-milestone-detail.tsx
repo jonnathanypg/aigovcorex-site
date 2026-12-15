@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,35 @@ export function ChildMilestoneDetail({
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [recordToDelete, setRecordToDelete] = useState<number | null>(null);
+
+    const evolutionData = useMemo(() => {
+        if (!milestones.length) return [];
+        const levelScore = (lvl: string) =>
+            lvl === "adquirido" || lvl === "consolidado" ? 100 : lvl === "en_proceso" ? 50 : 0;
+        const byDate = new Map<string, { all: number[]; byDomain: Record<string, number[]> }>();
+        for (const m of milestones) {
+            const d = (m.record_date || "").slice(0, 10);
+            if (!d) continue;
+            if (!byDate.has(d)) byDate.set(d, { all: [], byDomain: {} });
+            const bucket = byDate.get(d)!;
+            const s = levelScore(m.achievement_level);
+            bucket.all.push(s);
+            if (!bucket.byDomain[m.domain]) bucket.byDomain[m.domain] = [];
+            bucket.byDomain[m.domain].push(s);
+        }
+        const avg = (arr?: number[]) =>
+            arr && arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : undefined;
+        return Array.from(byDate.entries())
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([fecha, bucket]) => ({
+                fecha,
+                promedio: avg(bucket.all) ?? 0,
+                vinculacion_emocional: avg(bucket.byDomain.vinculacion_emocional),
+                descubrimiento_natural_cultural: avg(bucket.byDomain.descubrimiento_natural_cultural),
+                lenguaje: avg(bucket.byDomain.lenguaje),
+                expresion_corporal: avg(bucket.byDomain.expresion_corporal),
+            }));
+    }, [milestones]);
 
     const loadDetail = useCallback(async () => {
         if (hasLoaded) return;
@@ -205,6 +235,36 @@ export function ChildMilestoneDetail({
                             Agregar Hito
                         </Button>
                     </div>
+
+                    {/* Curva de Evolución IDII */}
+                    {evolutionData.length > 0 && (
+                        <Card className="bg-card/40 border-border/20">
+                            <CardHeader className="py-3 px-4">
+                                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                                    <TrendingUp className="h-4 w-4 text-primary" />
+                                    Curva de Evolución IDII ({evolutionData.length} {evolutionData.length === 1 ? "corte" : "cortes"})
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="px-2 pb-3">
+                                <div className="h-56 w-full">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <LineChart data={evolutionData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                                            <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                                            <XAxis dataKey="fecha" tick={{ fontSize: 11 }} />
+                                            <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
+                                            <Tooltip formatter={(val: number) => `${val}%`} />
+                                            <Legend wrapperStyle={{ fontSize: 11 }} />
+                                            <Line type="monotone" dataKey="promedio" name="Promedio General" stroke="#f97316" strokeWidth={2.5} dot={{ r: 4 }} connectNulls />
+                                            <Line type="monotone" dataKey="vinculacion_emocional" name="Vinculación Emocional" stroke="#f43f5e" strokeWidth={1.5} dot={{ r: 3 }} connectNulls />
+                                            <Line type="monotone" dataKey="descubrimiento_natural_cultural" name="Medio Natural y Cultural" stroke="#10b981" strokeWidth={1.5} dot={{ r: 3 }} connectNulls />
+                                            <Line type="monotone" dataKey="lenguaje" name="Lenguaje" stroke="#f59e0b" strokeWidth={1.5} dot={{ r: 3 }} connectNulls />
+                                            <Line type="monotone" dataKey="expresion_corporal" name="Cuerpo y Motricidad" stroke="#0ea5e9" strokeWidth={1.5} dot={{ r: 3 }} connectNulls />
+                                        </LineChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     {/* Milestones History Table */}
                     {milestones.length === 0 ? (

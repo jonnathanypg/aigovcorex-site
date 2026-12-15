@@ -1,6 +1,6 @@
 "use client";
 /** Ficha socioeconómica: B64/B65/B68 literales §10.1, E62 SUMPRODUCT, E63. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ const ING_LABELS = ["Sueldos", "Jornales", "Independiente", "Negocios", "Pension
 const EGR_LABELS = ["Alimentación", "Arriendo", "Básicos", "Transporte", "Educación", "Salud", "Cuidado", "Deudas", "Vestimenta", "Otros"];
 const SERV_LABELS = ["Agua", "Luz", "Alcantarillado", "Internet", "Recolección", "Gas"];
 
-export function SocioeconomicForm() {
+export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
   const router = useRouter();
   const { toast } = useToast();
   const [codigo, setCodigo] = useState("");
@@ -46,6 +46,40 @@ export function SocioeconomicForm() {
   const [educacion, setEducacion] = useState("Secundaria incompleta");
   const [servicios, setServicios] = useState<boolean[]>([false, false, false, false, false, false]);
   const [childId, setChildId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!recordId) return;
+    let cancelled = false;
+    (async () => {
+      const r = await cmciService.getSocio(recordId).catch(() => undefined);
+      if (cancelled || !r) return;
+      setCodigo(r.codigo || "");
+      setFecha(r.fecha || new Date().toISOString().slice(0, 10));
+      setNino(r.nino || "");
+      setNacimiento(r.nacimiento || "");
+      if (r.cmci) setCmci(r.cmci);
+      if (r.child_id) setChildId(r.child_id);
+      const p = (r.payload ?? {}) as Partial<SocioInputs>;
+      if (typeof p.integrantes === "number") setIntegrantes(p.integrantes);
+      if (typeof p.menores5 === "number") setMenores5(p.menores5);
+      if (typeof p.de5a17 === "number") setDe5a17(p.de5a17);
+      if (typeof p.adultos === "number") setAdultos(p.adultos);
+      if (typeof p.mayores === "number") setMayores(p.mayores);
+      if (typeof p.discapacidad === "number") setDiscapacidad(p.discapacidad);
+      if (typeof p.enfermedad === "number") setEnfermedad(p.enfermedad);
+      if (typeof p.trabajan === "number") setTrabajan(p.trabajan);
+      if (typeof p.generanIngreso === "number") setGeneranIngreso(p.generanIngreso);
+      if (typeof p.dormitorios === "number") setDormitorios(p.dormitorios);
+      if (Array.isArray(p.ingresos) && p.ingresos.length === 8) setIngresos(p.ingresos.map((n) => Number(n) || 0));
+      if (Array.isArray(p.egresos) && p.egresos.length === 10) setEgresos(p.egresos.map((n) => Number(n) || 0));
+      if (typeof p.tenencia === "string" && p.tenencia) setTenencia(p.tenencia);
+      if (typeof p.tipoVivienda === "string" && p.tipoVivienda) setTipoVivienda(p.tipoVivienda);
+      if (typeof p.situacionLaboral === "string" && p.situacionLaboral) setSituacionLaboral(p.situacionLaboral);
+      if (typeof p.educacion === "string" && p.educacion) setEducacion(p.educacion);
+      if (Array.isArray(p.servicios) && p.servicios.length === 6) setServicios(p.servicios.map(Boolean));
+    })();
+    return () => { cancelled = true; };
+  }, [recordId]);
 
   const resetSocioFields = () => {
     setIntegrantes(1);

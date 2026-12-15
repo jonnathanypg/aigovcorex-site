@@ -179,7 +179,7 @@ export const VULN_PRIOS = [
 ];
 
 export const VULN_THRESHOLDS = {
-  CanastaRef: 220, RatioT_100: 1, RatioT_075: 0.75, RatioT_050: 0.5, RatioT_025: 0.25,
+  CanastaRef: 800, RatioT_100: 1, RatioT_075: 0.75, RatioT_050: 0.5, RatioT_025: 0.25,
   DepT_1: 1, DepT_2: 2, DepT_3: 3, DepT_4: 4, NnaT_2: 2, NnaT_3: 3, NnaT_4: 4, HacT_2: 2, HacT_3: 3,
 };
 
@@ -233,7 +233,7 @@ export interface CountryConfig {
   id_min_length?: number;
 }
 export const COUNTRY_CONFIGS: Record<string, CountryConfig> = {
-  EC: { country_iso: "EC", phone_prefix: "593", id_type: "cedula", id_validation: "modulo-10", timezone: "America/Guayaquil", currency: "USD", canasta_ref: 220, age_min: 12, age_max: 42, id_min_length: 10 },
+  EC: { country_iso: "EC", phone_prefix: "593", id_type: "cedula", id_validation: "modulo-10", timezone: "America/Guayaquil", currency: "USD", canasta_ref: 800, age_min: 12, age_max: 42, id_min_length: 10 },
 };
 export const DEFAULT_COUNTRY = "EC";
 

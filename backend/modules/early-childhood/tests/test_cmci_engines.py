@@ -182,7 +182,7 @@ def test_javier_750_8_integrantes(params):
     r = VE.compute(make_answers(BEST, ingreso=750, integrantes=8,
                                 perceptores=2, nna=2, dormitorios=3), params)
     assert r["per_capita"] == pytest.approx(93.75, abs=ACC)
-    assert r["scores"]["I1.1"] == 3  # 93.75/220=0.426 -> RatioT_050..075
+    assert r["scores"]["I1.1"] == 4  # 93.75/800=0.117 < 0.25 -> score 4
     assert r["scores"]["I1.4"] == 3  # dependencia 4.0 -> DepT_4
     cls = VE.classify(61.1, False, params)  # total verificado en Excel de Javier
     assert cls["level"] == "Vulnerabilidad alta"
@@ -212,18 +212,19 @@ def test_javier_2500_2_integrantes_baja(params):
 # ---------------- país_dummy: cero hardcodes ----------------
 
 def test_pais_dummy_otra_canasta(params):
-    """Mismo hogar, otra CanastaRef (500, moneda XXX) -> I1.1 cambia 3->4."""
+    """Mismo hogar (900/4=225), otra CanastaRef (220 vs 800) -> I1.1 cambia 3->0."""
     dummy = copy.deepcopy(params)
-    dummy["vulnerability"]["thresholds"]["CanastaRef"] = 500
+    dummy["vulnerability"]["thresholds"]["CanastaRef"] = 220
     dummy["country_configs"] = [{"country_iso": "XX", "phone_prefix": "999",
-                                 "currency": "XXX", "canasta_ref": 500}]
-    base = VE.compute(make_answers(BEST, ingreso=750, integrantes=8,
-                                   perceptores=2, nna=2, dormitorios=3), params)
-    alt = VE.compute(make_answers(BEST, ingreso=750, integrantes=8,
-                                  perceptores=2, nna=2, dormitorios=3), dummy)
-    assert base["scores"]["I1.1"] == 3
-    assert alt["scores"]["I1.1"] == 4  # 93.75/500=0.1875 < 0.25
-    assert alt["total"] > base["total"]
+                                 "currency": "XXX", "canasta_ref": 220}]
+    base = VE.compute(make_answers(BEST, ingreso=900, integrantes=4,
+                                   perceptores=2, nna=1, dormitorios=2), params)
+    alt = VE.compute(make_answers(BEST, ingreso=900, integrantes=4,
+                                  perceptores=2, nna=1, dormitorios=2), dummy)
+    assert base["scores"]["I1.1"] == 3  # 225/800=0.281 -> [0.25, 0.50) -> score 3 (+3.00 pts)
+    assert base["contrib"]["I1.1"] == pytest.approx(3.0, abs=ACC)
+    assert alt["scores"]["I1.1"] == 0  # 225/220=1.022 >= 1.0 -> score 0
+    assert base["total"] > alt["total"]
 
 
 # ---------------- Socioeconómica ----------------
@@ -318,7 +319,7 @@ def test_params_scope_inmutable_y_override(params):
         store.set("global", {"x": 1})
     store.set("country:XX", {"vulnerability": {"thresholds": {"CanastaRef": 500}}})
     assert store.get("country:XX")["vulnerability"]["thresholds"]["CanastaRef"] == 500
-    assert store.get("global")["vulnerability"]["thresholds"]["CanastaRef"] == 220
+    assert store.get("global")["vulnerability"]["thresholds"]["CanastaRef"] == 800
 
 
 def test_ranking_Y_Z_sin_empates():

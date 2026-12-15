@@ -827,7 +827,7 @@
       }
     ],
     "thresholds": {
-      "CanastaRef": 220,
+      "CanastaRef": 800,
       "RatioT_100": 1,
       "RatioT_075": 0.75,
       "RatioT_050": 0.5,
@@ -974,7 +974,7 @@
       "id_validation": "modulo-10",
       "timezone": "America/Guayaquil",
       "currency": "USD",
-      "canasta_ref": 220,
+      "canasta_ref": 800,
       "note": "default; otros países agregan su config sin tocar código"
     }
   ]

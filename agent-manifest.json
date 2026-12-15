@@ -1,0 +1,67 @@
+{
+  "$schema": "https://cognizant-ai-labs.github.io/agentic-web/schemas/agent-manifest.v0.3.json",
+  "spec_version": "0.3",
+  "brand": "AI GovCoreX — Autonomous Agentic Compliance OS for the Public Sector",
+  "site": {
+    "name": "AI GovCoreX — Autonomous Agentic Compliance OS for the Public Sector",
+    "description": "AI GovCoreX provides agentic AI compliance software for public-sector programs, turning field voice notes into audit-ready records with real-time regulatory visibility.",
+    "homepage": "https://aigovcorex.com"
+  },
+  "runtime": {
+    "execution_mode": "browser-client-side",
+    "requires_server": false
+  },
+  "llm_router": {
+    "byok_router": "https://api.otari.ai/api/v1",
+    "mock": false
+  },
+  "networks": [
+    {
+      "id": "aigovcorex_com_network",
+      "name": "AI GovCoreX — Autonomous Agentic Compliance OS for the Public Sector Agent Network",
+      "front_man": "aigovcorex_com_concierge",
+      "front_agent": "aigovcorex_com_concierge",
+      "hocon": "/networks/site.network.json",
+      "definition": "/networks/site.network.json",
+      "mcp": "/agent-mcp.json",
+      "description": "AI GovCoreX provides agentic AI compliance software for public-sector programs, turning field voice notes into audit-ready records with real-time regulatory visibility.",
+      "sample_queries": [
+        "How does voice reporting work?",
+        "Which public programs does GovCoreX support?",
+        "How can my agency join the beta?"
+      ]
+    }
+  ],
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "descriptor": "/agent-mcp.json"
+  },
+  "peer_policy": {
+    "mode": "closed",
+    "consent_required_for_external_dispatch": true
+  },
+  "allowed_peers": [
+    "https://aigovcorex.com"
+  ],
+  "security": {
+    "consent_required_for_external_dispatch": true,
+    "pii_shield_enabled": true,
+    "audit_hash_chain": "SHA-256",
+    "identity_algorithm": "ECDSA-P256-SHA256"
+  },
+  "trust_signature": {
+    "algorithm": "ECDSA-P256-SHA256",
+    "fingerprint": "40b3256b2d80dc36",
+    "publicKeyJwk": {
+      "kty": "EC",
+      "key_ops": [
+        "verify"
+      ],
+      "ext": true,
+      "crv": "P-256",
+      "x": "X_yt-x7ndP-U9NljWSCEkcOmpKRRbNt1iV8pTcuJbyE",
+      "y": "nKzRoEQDabUuI9IHWP24hZ_fci8DoiY5qQe4OGvxINE"
+    },
+    "signature": "3y0DxcYd6tugrS8Ccc6uLgHNkjtSf1iOhTh/rMFNIgBWMooKh7VQIpjjWglnMjtjuWuDJpKxVYpthI0RE5qJCg=="
+  }
+}

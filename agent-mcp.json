@@ -1,0 +1,28 @@
+{
+  "mcp_version": "2025-03-26",
+  "server_name": "aigovcorex_com-mcp",
+  "transport": "browser-static-manifest",
+  "site_origin": "https://aigovcorex.com",
+  "public_routes": [
+    "https://aigovcorex.com/",
+    "https://aigovcorex.com/terms",
+    "https://aigovcorex.com/beta-register",
+    "https://aigovcorex.com/privacy",
+    "https://aigovcorex.com/cookies"
+  ],
+  "legal_routes": [
+    "https://aigovcorex.com/terms",
+    "https://aigovcorex.com/privacy",
+    "https://aigovcorex.com/cookies"
+  ],
+  "tools": [
+    {
+      "name": "mcp.get_public_routes",
+      "description": "Return verified public and legal URLs for aigovcorex.com.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ SUPPORTED_PROVIDERS = {
     "openai": {
         "label": "OpenAI",
         "base_url": None,
-        "models": ["gpt-4o-mini", "gpt-4o", "gpt-5-nano"],
+        "models": ["gpt-4.1-nano", "gpt-6-luna", "gpt-4o-mini", "gpt-4o"],
     },
     "anthropic": {
         "label": "Anthropic (Muse)",

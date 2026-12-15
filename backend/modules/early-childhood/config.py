@@ -52,7 +52,8 @@ class Config:
     
     # AI/LLM
     OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
-    OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-5-nano')
+    OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4.1-nano')
+    OPENAI_ADVANCED_MODEL = os.getenv('OPENAI_ADVANCED_MODEL', 'gpt-6-luna')
     GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
     GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-pro')
     

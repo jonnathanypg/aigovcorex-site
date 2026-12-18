@@ -24,7 +24,7 @@ const SKEY = "cmci:socioeconomic:v1";
 export interface VulnRecord {
   id: string; codigo: string; fecha: string; nino: string; nacimiento: string;
   edadMeses: number; enRango: boolean; sexo: string; cmci: string; sector: string;
-  representante: string; parentesco: string; telefono: string; estado: string;
+  representante: string; parentesco: string; telefono: string; cedula?: string; estado: string;
   child_id?: number | string;
   hogar: { ingresoTotal: number; integrantes: number; perceptores: number; nna: number; dormitorios: number };
   scores: Record<string, number>; subtotals: Record<string, number>;
@@ -130,6 +130,7 @@ function mapVulnBackendToFront(b: BackendVulnRecord): VulnRecord {
     representante: String((answers as Record<string, unknown>).representante ?? ""),
     parentesco: String((answers as Record<string, unknown>).parentesco ?? ""),
     telefono: String((answers as Record<string, unknown>).telefono ?? ""),
+    cedula: String((answers as Record<string, unknown>).cedula ?? ""),
     estado: String(b.status ?? "En proceso"),
     hogar: (answers as Record<string, unknown>).hogar as VulnRecord["hogar"] ?? { ingresoTotal: 0, integrantes: 1, perceptores: 1, nna: 1, dormitorios: 1 },
     scores: Object.fromEntries(Object.entries(answers).filter(([, v]) => typeof v === "number")) as Record<string, number>,
@@ -237,7 +238,7 @@ export const cmciService = {
     const payload = {
       code: r.codigo, child_name: r.nino, child_id: r.child_id, center: r.cmci, status: r.estado,
       assessed_at: r.fecha, observations: r.observaciones,
-      answers: { ...r.scores, nacimiento: r.nacimiento, sexo: r.sexo, sector: r.sector, representante: r.representante, parentesco: r.parentesco, telefono: r.telefono, hogar: r.hogar },
+      answers: { ...r.scores, nacimiento: r.nacimiento, sexo: r.sexo, sector: r.sector, representante: r.representante, parentesco: r.parentesco, telefono: r.telefono, cedula: r.cedula, hogar: r.hogar },
     };
     try {
       const { data } = await api.post<BackendVulnRecord>("/api/cmci/vulnerability", payload);

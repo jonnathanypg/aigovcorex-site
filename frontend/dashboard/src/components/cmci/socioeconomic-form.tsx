@@ -59,6 +59,8 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
       setNacimiento(r.nacimiento || "");
       if (r.cmci) setCmci(r.cmci);
       if (r.child_id) setChildId(r.child_id);
+      setRepresentante(r.representante || "");
+      setTelefono(r.telefono || "");
       const p = (r.payload ?? {}) as Partial<SocioInputs>;
       if (typeof p.integrantes === "number") setIntegrantes(p.integrantes);
       if (typeof p.menores5 === "number") setMenores5(p.menores5);
@@ -135,7 +137,7 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
     setNino(opt.full_name);
     setNacimiento(birth ? String(birth).slice(0, 10) : "");
     const fam = (full?.family ?? {}) as Record<string, unknown>;
-    const repName = mainRep?.full_name || "";
+    const repName = mainRep?.full_name || (typeof fam.representative_name === "string" ? fam.representative_name : "") || "";
     const repPhone = mainRep?.phone || (typeof fam.phone_primary === "string" ? fam.phone_primary : "") || "";
     setRepresentante(repName);
     setTelefono(repPhone);
@@ -146,6 +148,9 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
       const last = prevList?.[0];
       const p = (last?.payload ?? {}) as Partial<SocioInputs>;
       if (last && p && typeof p === "object") {
+        if (last.fecha) setFecha(String(last.fecha).slice(0, 10));
+        if (!repName && last.representante) setRepresentante(last.representante);
+        if (!repPhone && last.telefono) setTelefono(last.telefono);
         if (typeof p.integrantes === "number") setIntegrantes(p.integrantes);
         if (typeof p.menores5 === "number") setMenores5(p.menores5);
         if (typeof p.de5a17 === "number") setDe5a17(p.de5a17);
@@ -169,6 +174,7 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
     } catch {
       // Si no hay ficha previa o falla la consulta, se mantiene limpio en 0
     }
+    setFecha(new Date().toISOString().slice(0, 10));
     toast({ title: "Niño/a vinculado", description: `${opt.full_name} — sin ficha socioeconómica previa, formulario listo en blanco.` });
   };
 

@@ -56,9 +56,12 @@ export function computeVulnerability(selectScores: Answers, hogar: Hogar): VulnR
   }
   const total = contributions.reduce((a, c) => a + c.aporte, 0);
   const ratio = total / 100;
-  const range = VULN_RANGES.find((r) => total >= r.from && total <= r.to) ?? VULN_RANGES[0];
+  const baseRange = VULN_RANGES.find((r) => total >= r.from && total <= r.to) ?? VULN_RANGES[0];
   // F82: ANY(I7.1..I7.5 >= 3)
   const protectionAlert = ["I7.1", "I7.2", "I7.3", "I7.4", "I7.5"].some((id) => (all[id] ?? 0) >= 3);
+  // Piso de semáforo/nivel por alerta de protección (VUL_PISO = NARANJA, coincide con expediente CMCI)
+  const naranjaRange = VULN_RANGES.find((r) => r.semaphore === "NARANJA");
+  const range = protectionAlert && naranjaRange && baseRange.from < naranjaRange.from ? naranjaRange : baseRange;
   const prio = VULN_PRIOS.find((p) => total >= p.from && (total < p.to || (p.to === 100 && total <= 100))) ?? VULN_PRIOS[0];
   const priority = protectionAlert ? "PRIORIDAD 1" : prio.name;
   const d4pct = ((subtotals["D4"] ?? 0) / 20) * 100;

@@ -111,7 +111,9 @@ PRUEBAS = [
     (30, False, "Vulnerabilidad baja", "VERDE", "PRIORIDAD 3"),
     (50, False, "Vulnerabilidad moderada", "AMARILLO", "PRIORIDAD 2"),
     (70, False, "Vulnerabilidad alta", "NARANJA", "PRIORIDAD 1"),
-    (44.5, True, "Vulnerabilidad moderada", "AMARILLO", "PRIORIDAD 1"),
+    (44.5, True, "Vulnerabilidad alta", "NARANJA", "PRIORIDAD 1"),
+    (23.33, True, "Vulnerabilidad alta", "NARANJA", "PRIORIDAD 1"),
+    (85.0, True, "Vulnerabilidad crítica", "ROJO", "PRIORIDAD 1"),
 ]
 
 

@@ -76,6 +76,7 @@ function renderMessageContent(text: string) {
 
 export function ChatBubble({ message, agentIcon }: ChatBubbleProps) {
     const isUser = message.role === 'user';
+    const hasTable = !isUser && /\n\|.*\|\n\|[\s:-]+\|/.test(message.content || '');
     const hasAnimated = React.useRef(false);
     const [displayText, setDisplayText] = React.useState(
         isUser || message.isLoading ? message.content : ''
@@ -146,7 +147,8 @@ export function ChatBubble({ message, agentIcon }: ChatBubbleProps) {
             {/* Message Content */}
             <div
                 className={cn(
-                    "flex flex-col min-w-0 max-w-[80%]",
+                    "flex flex-col min-w-0",
+                    hasTable ? "max-w-[94%] w-full" : "max-w-[80%]",
                     isUser ? "items-end" : "items-start"
                 )}
             >

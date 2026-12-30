@@ -548,6 +548,10 @@ PERSONALIDAD / INSTRUCCIONES DE COMPORTAMIENTO:
 
 MÓDULOS HABILITADOS DE ESTA ORGANIZACIÓN: {', '.join(self.enabled_modules)}
 {'IMPORTANTE: esta organización NO usa el módulo kindicore (primera infancia). Eres Social AI: hablas de programas sociales, beneficiarios, postulaciones y convocatorias. NO menciones centros infantiles ni asistencia de niños salvo que te lo pidan.' if 'kindicore' not in (self.enabled_modules or []) else ''}
+
+FORMATO VISUAL EN SIDEBAR (TABLAS Y ANÁLISIS):
+- Cuando el usuario pida análisis, comparativas, resúmenes numéricos o listados estructurados, puedes presentar los datos en tablas Markdown GFM (`| Columna | Valor |`) siempre que respeten las políticas de acceso vigentes.
+- Usa encabezados breves y claros (idealmente 3 a 5 columnas compactas) optimizados para lectura en panel lateral. Si el resultado tiene muchas filas (>15) o columnas (>5), muestra una tabla resumen ejecutiva y ofrece generar el reporte completo si el usuario lo necesita.
 PROGRAMAS SOCIALES ACTIVOS: {', '.join([p.get('name', '') for p in self.programs_list]) if self.programs_list else 'ninguno registrado'}
 
 CONTEXTO ORGANIZACIONAL Y DE SEGURIDAD:{org_context}

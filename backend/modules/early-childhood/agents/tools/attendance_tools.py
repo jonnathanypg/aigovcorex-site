@@ -2,7 +2,14 @@
 Attendance Query Tools — respuesta determinista para "¿quién faltó hoy?"
 Evita depender del SQL generado por el LLM para el caso más pedido.
 """
-from langchain.tools import BaseTool
+try:
+    from langchain.tools import BaseTool
+except ImportError:  # pragma: no cover
+    try:
+        from langchain_core.tools import BaseTool
+    except ImportError:
+        class BaseTool:  # type: ignore
+            pass
 from datetime import date, datetime
 from sqlalchemy import or_
 import logging
@@ -42,15 +49,36 @@ class GetAbsentChildrenTool(BaseTool):
         from models.tenant import Tenant
 
         tenant_id = kwargs.get("tenant_id")
+        center_name = kwargs.get("center_name")
         user_id = kwargs.get("user_id")
         target = _parse_target_date(kwargs.get("date"))
 
         # Resolver scope multi-tenant (unificado con role_helpers)
         try:
-            from agents.tools.analytics_tools import resolve_tenant_ids
+            from agents.tools.analytics_tools import resolve_tenant_ids, resolve_center_by_name
             target_ids = resolve_tenant_ids(tenant_id, user_id)
+            if center_name and target_ids:
+                matched_cid = resolve_center_by_name(center_name, target_ids)
+                if matched_cid:
+                    target_ids = [matched_cid]
         except Exception as e:
             return {"success": False, "error": f"No se pudo resolver el centro: {e}"}
+
+        if len(target_ids) > 1 and not tenant_id and not center_name:
+            try:
+                from utils.agent_policy import get_policy_for_user
+                _, allow_mc = get_policy_for_user(user_id=user_id)
+                if not allow_mc:
+                    return {
+                        "success": False,
+                        "blocked_by_policy": True,
+                        "error": (
+                            "Por política configurada en el agente virtual, no está permitido mostrar información "
+                            "de varios centros simultáneamente en Vista Global. Por favor indique un solo centro específico."
+                        ),
+                    }
+            except Exception:
+                pass
 
         if not target_ids:
             return {
@@ -72,7 +100,7 @@ class GetAbsentChildrenTool(BaseTool):
             children = (
                 Child.query.filter(
                     Child.tenant_id.in_(target_ids),
-                    Child.status == "activo",
+                    Child.active_on_date_clause(target),
                 )
                 .order_by(Child.last_name, Child.first_name)
                 .all()

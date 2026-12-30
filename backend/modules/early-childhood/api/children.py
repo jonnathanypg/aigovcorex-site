@@ -183,10 +183,17 @@ def get_children():
             query = Child.query.filter_by(tenant_id=tenant_id)
         
         # Apply standard filters
+        active_on_date_raw = request.args.get('active_on_date', '').strip()
         status = request.args.get('status', 'activo')
         search = request.args.get('search', '')
         
-        if status and status != 'all':
+        if active_on_date_raw:
+            try:
+                parsed_active_date = datetime.strptime(active_on_date_raw[:10], '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'error': f'Formato inválido en active_on_date: "{active_on_date_raw}". Use YYYY-MM-DD'}), 400
+            query = query.filter(Child.active_on_date_clause(parsed_active_date))
+        elif status and status != 'all':
             query = query.filter(Child.status == status)
         
         if search:

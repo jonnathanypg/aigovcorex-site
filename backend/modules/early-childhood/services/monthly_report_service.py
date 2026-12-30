@@ -113,13 +113,19 @@ class MonthlyReportService:
         ).order_by(LudicPlanning.planning_date.asc()).all()
 
         # 2. Niños asignados a la educadora (cobertura 9 niños/educadora, 72/centro)
-        # 2.1. Niños activos al corte
-        children = Child.query.filter_by(
-            assigned_educator_id=author_id, status='activo'
+        # 2.1. Niños activos al corte (solo aquellos que ya habían ingresado hasta period_end)
+        from sqlalchemy import or_ as _or
+        enrolled_in_period = _or(Child.enrollment_date.is_(None), Child.enrollment_date <= period_end)
+        children = Child.query.filter(
+            Child.assigned_educator_id == author_id,
+            Child.status == 'activo',
+            enrolled_in_period,
         ).all() if author_id else []
         if not children and center_id:
-            children = Child.query.filter_by(
-                tenant_id=center_id, status='activo'
+            children = Child.query.filter(
+                Child.tenant_id == center_id,
+                Child.status == 'activo',
+                enrolled_in_period,
             ).limit(9).all()
         child_ids = [c.id for c in children]
 
@@ -128,6 +134,7 @@ class MonthlyReportService:
             Child.status == 'egresado',
             Child.exit_date >= period_start,
             Child.exit_date <= period_end,
+            enrolled_in_period,
         )
         if author_id:
             exit_q = exit_q.filter(
@@ -141,8 +148,9 @@ class MonthlyReportService:
         exited_child_ids = [c.id for c in exited_children]
 
         # 3. Asistencia del periodo
-        # Regla CMCI: Los egresados solo cuentan asistencia hasta su fecha de egreso (no penaliza tasa)
-        all_eval_child_ids = list(set(child_ids + exited_child_ids))
+        # Regla CMCI: Solo cuentan asistencias dentro de [enrollment_date, exit_date] de cada niño
+        all_eval_children = list(children) + list(exited_children)
+        all_eval_child_ids = list({c.id for c in all_eval_children})
         att_q = Attendance.query.filter(
             Attendance.date >= period_start, Attendance.date <= period_end)
         if all_eval_child_ids:
@@ -151,15 +159,15 @@ class MonthlyReportService:
             att_q = att_q.filter(Attendance.tenant_id == center_id)
         
         raw_attendances = att_q.all()
-        # Filtrar asistencias de niños egresados que excedan su exit_date (si hubiera error de captura)
-        exit_date_map = {c.id: c.exit_date for c in exited_children if c.exit_date}
+        enr_date_map = {c.id: c.enrollment_date for c in all_eval_children if c.enrollment_date}
+        exit_date_map = {c.id: c.exit_date for c in all_eval_children if c.exit_date}
         attendances = []
         for a in raw_attendances:
-            if a.child_id in exit_date_map:
-                if a.date <= exit_date_map[a.child_id]:
-                    attendances.append(a)
-            else:
-                attendances.append(a)
+            if a.child_id in enr_date_map and a.date < enr_date_map[a.child_id]:
+                continue
+            if a.child_id in exit_date_map and a.date > exit_date_map[a.child_id]:
+                continue
+            attendances.append(a)
 
         n_present = sum(1 for a in attendances if a.status == 'presente')
         att_rate = round(n_present / len(attendances) * 100, 1) if attendances else 0.0

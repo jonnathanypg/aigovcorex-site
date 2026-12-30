@@ -302,6 +302,9 @@ def create_app(config_name=None):
                 "ALTER TABLE children ADD COLUMN exit_date DATE NULL",
                 "ALTER TABLE children ADD COLUMN exit_reason VARCHAR(100) NULL",
                 "ALTER TABLE children ADD COLUMN exit_notes TEXT NULL",
+                "ALTER TABLE licenses ADD COLUMN agent_allow_whatsapp_sending BOOLEAN DEFAULT 1",
+                "ALTER TABLE licenses ADD COLUMN agent_allow_multicenter_view BOOLEAN DEFAULT 1",
+                "ALTER TABLE conversation_history ADD COLUMN is_cleared BOOLEAN DEFAULT 0",
             ]:
                 try:
                     db.session.execute(text(col_sql))

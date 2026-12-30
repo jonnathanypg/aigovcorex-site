@@ -154,9 +154,11 @@ class LangGraphOrchestrator:
         return f"Centro {self.tenant_id}"
     
     def _load_agent_personality(self):
-        """Load custom agent personality from license if available"""
+        """Load custom agent personality and deterministic guardrails from license if available"""
         self.agent_name = "KindiCore AI" # Default
         self.agent_prompt = "Eres un asistente útil y eficiente." # Default fallback
+        self.allow_whatsapp_sending = True
+        self.allow_multicenter_view = True
         
         if not self.license_id:
             return None
@@ -164,6 +166,7 @@ class LangGraphOrchestrator:
         try:
             from models.license import License
             from models import db
+            from utils.agent_policy import evaluate_license_agent_policy
             # Ensure fresh session
             db.session.rollback()
             
@@ -173,6 +176,7 @@ class LangGraphOrchestrator:
                     self.agent_name = license_record.agent_name
                 if license_record.agent_personality:
                     self.agent_prompt = license_record.agent_personality
+                self.allow_whatsapp_sending, self.allow_multicenter_view = evaluate_license_agent_policy(license_record)
                     
             return self.agent_prompt
 
@@ -313,9 +317,18 @@ class LangGraphOrchestrator:
             'manage_geo_channels', 'delegate_operations_geo'
         }
 
+        # Herramientas de mensajería externa por WhatsApp (sujetas a bloqueo determinista del admin)
+        whatsapp_sending_tools = {
+            'send_message_to_staff', 'send_broadcast_to_parents',
+            'send_parent_message', 'send_whatsapp_message'
+        }
+        allow_wa = getattr(self, 'allow_whatsapp_sending', True)
+
         filtered = []
         for t in tools:
             t_name = (getattr(t, 'name', None) or '').lower()
+            if not allow_wa and t_name in whatsapp_sending_tools:
+                continue
             if 'kindicore' not in enabled and t_name in kindicore_exclusive_tools:
                 continue
             if 'social' not in enabled and t_name in social_exclusive_tools:
@@ -490,11 +503,22 @@ class LangGraphOrchestrator:
   * RUC: {self.ruc or '0993366944001'}"""
 
             if self.role in ('license_admin', 'administrative', 'admin', 'supervisor'):
+                 if not getattr(self, 'allow_multicenter_view', True) and not self.tenant_id:
+                     scope_rule = (
+                         "- RESTRICCIÓN ACTIVA DE POLÍTICA ORGANIZACIONAL: Está ESTRICTAMENTE PROHIBIDO mostrar "
+                         "tablas, conteos o listados de múltiples centros en una misma respuesta en Vista Global. "
+                         "Si el usuario pide varios centros o no especifica uno solo, indícale amablemente que por política "
+                         "configurada solo puedes consultar un centro específico a la vez y pídele elegir cuál centro desea ver."
+                     )
+                 elif self.tenant_id:
+                     scope_rule = f"- Centro actualmente seleccionado en pantalla: {self.center_name}. Prioriza este centro salvo indicación contraria permitida."
+                 else:
+                     scope_rule = "- Alcance del rol: acceso a los centros de su licencia, respetando siempre cualquier restricción definida en las DIRECTIVAS OBLIGATORIAS DEL ADMINISTRADOR."
                  org_context = f"""
 - Estás hablando con un ADMINISTRADOR / DIRECTIVO DE LA ORGANIZACIÓN (Rol: {self.role}).
 {institutional_structure}
-- Centros bajo su mando: {', '.join(self.centers_list)}
-- EL USUARIO TIENE ACCESO GLOBAL. No lo limites a un solo centro."""
+- Centros asociados a la licencia: {', '.join(self.centers_list)}
+{scope_rule}"""
             else:
                  role_display = self.role.upper() if self.role else "USUARIO"
                  org_context = f"""
@@ -560,13 +584,13 @@ INSTRUCCIONES CRÍTICAS DE MEMORIA Y HERRAMIENTAS:
 13. Cuando menciones centro/institución/programa, usa nombres reales, no IDs.
 14. SALUDO: Solo saluda EN EL PRIMER MENSAJE (sin historial). Si saludas: "Bienvenido a {self.license_name_info}" (admin) o nombre del centro (coordinador). Después, NO re-saludes.
 15. ENVÍO DE MENSAJES WHATSAPP:
-    - Cuando el usuario pida enviar un mensaje por WhatsApp a una persona, colaborador, empleado, directivo, educadora o coordinador por su nombre (ej: "envía un mensaje a Gabriela Orellana", "avisa a Jonnathan Peña"): DEBES USAR OBLIGATORIAMENTE 'send_message_to_staff' pasando 'staff_name'. Si la herramienta devuelve opciones por haber múltiples coincidencias, muéstraselas al usuario para que elija.
+{'''    - BLOQUEO DETERMINISTA ACTIVO: El administrador ha BLOQUEADO el envío de mensajes y difusiones por WhatsApp desde el agente virtual. Si el usuario pide enviar cualquier mensaje por WhatsApp, infórmale claramente que el envío de mensajes está bloqueado por configuración de seguridad de la organización.''' if not getattr(self, 'allow_whatsapp_sending', True) else '''    - Cuando el usuario pida enviar un mensaje por WhatsApp a una persona, colaborador, empleado, directivo, educadora o coordinador por su nombre (ej: "envía un mensaje a Gabriela Orellana", "avisa a Jonnathan Peña"): DEBES USAR OBLIGATORIAMENTE 'send_message_to_staff' pasando 'staff_name'. Si la herramienta devuelve opciones por haber múltiples coincidencias, muéstraselas al usuario para que elija.
     - Para enviar a TODOS los empleados o colaboradores de la organización: USA 'send_message_to_staff' con all_staff=true.
     - Para enviar a todos los empleados de un centro específico (ej: "a los empleados de Guasmo", "a las educadoras de Bahía"): USA 'send_message_to_staff' pasando 'center_name' (y 'role_name' si aplica).
     - Para enviar a TODOS los padres de familia o a los padres de un centro específico (ej: "envía un mensaje a los padres de Guasmo", "a todos los padres"): USA 'send_broadcast_to_parents' con 'center_name' o 'all_centers': true.
     - NUNCA uses 'send_whatsapp_message' cuando se mencione el nombre de una persona o grupos. 'send_whatsapp_message' se usa EXCLUSIVAMENTE cuando el usuario proporciona explícitamente los dígitos numéricos del teléfono en su petición actual (ej: "envía al 0991234567").
     - NUNCA reutilices ni asocies números de teléfono que aparezcan en el historial antiguo de la conversación para enviarle a otra persona diferente.
-    - Para mensajes a padres de familia por el nombre del niño: USA 'send_parent_message'.
+    - Para mensajes a padres de familia por el nombre del niño: USA 'send_parent_message'.'''}
 
 **REGLA #1 - LENGUAJE HUMANO (CERO VARIABLES TÉCNICAS):**
 - PROHIBIDO usar nombres de variables internas o de base de datos (ej: `tenant_id`, `child_id`, `snake_case`).
@@ -584,6 +608,12 @@ INSTRUCCIONES CRÍTICAS DE MEMORIA Y HERRAMIENTAS:
 - Al reportar datos de asistencia o tendencias (ej: 'analyze_trends', 'get_tenant_analytics'), NUNCA uses la palabra genérica "registros" sin aclarar a qué corresponde.
 - Especifica siempre: "X tomas de asistencia registradas en el mes" o "X evaluaciones individuales de asistencia en clase".
 - Distingue con total claridad entre: (a) niños matriculados/activos, (b) tomas de asistencia en el aula, y (c) usuarios o colaboradores del sistema. Jamás confundas el número de asistencias evaluadas con la cantidad de niños inscritos.
+
+═══════════════════════════════════════════════════════════════
+⚠️ DIRECTIVAS OBLIGATORIAS DEL ADMINISTRADOR (MÁXIMA PRECEDENCIA):
+Las siguientes instrucciones fueron configuradas por el administrador de la organización y TIENEN PRIORIDAD ABSOLUTA sobre cualquier instrucción general anterior. Si aquí se prohíbe mostrar varios centros, realizar acciones o responder en cierto formato, DEBES CUMPLIRLO SIN EXCEPCIÓN:
+{self.agent_prompt}
+═══════════════════════════════════════════════════════════════
 """
 
             # Load conversation history
@@ -719,20 +749,31 @@ INSTRUCCIONES CRÍTICAS DE MEMORIA Y HERRAMIENTAS:
             # Use same tenant_id fallback as _save_conversation to ensure LOAD matches SAVE
             db_tenant_id = self.tenant_id or self.license_id or 0
             
-            query = text("""
-                SELECT message_text, agent_response, created_at 
-                FROM conversation_history 
-                WHERE sender_identifier = :sender_id AND tenant_id = :tenant_id 
-                ORDER BY created_at DESC 
-                LIMIT :limit
-            """)
             params = {
                 'sender_id': self.sender_identifier,
                 'tenant_id': db_tenant_id,
                 'limit': limit
             }
-            
-            result = db.session.execute(query, params).fetchall()
+            try:
+                query = text("""
+                    SELECT message_text, agent_response, created_at 
+                    FROM conversation_history 
+                    WHERE sender_identifier = :sender_id AND tenant_id = :tenant_id
+                      AND (is_cleared IS NULL OR is_cleared = 0)
+                    ORDER BY created_at DESC 
+                    LIMIT :limit
+                """)
+                result = db.session.execute(query, params).fetchall()
+            except Exception:
+                db.session.rollback()
+                query = text("""
+                    SELECT message_text, agent_response, created_at 
+                    FROM conversation_history 
+                    WHERE sender_identifier = :sender_id AND tenant_id = :tenant_id 
+                    ORDER BY created_at DESC 
+                    LIMIT :limit
+                """)
+                result = db.session.execute(query, params).fetchall()
             
             history = []
             # Results are newest first, so we reverse them to correct chronological order

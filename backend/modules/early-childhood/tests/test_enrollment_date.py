@@ -34,6 +34,7 @@ import models.document  # noqa: F401
 def make_app():
     from api.children import children_bp
     from api.applications import applications_bp
+    from api.attendance import attendance_bp
 
     app = Flask(__name__)
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
@@ -43,6 +44,7 @@ def make_app():
     JWTManager(app)
     app.register_blueprint(children_bp, url_prefix='/api/children')
     app.register_blueprint(applications_bp, url_prefix='/api/applications')
+    app.register_blueprint(attendance_bp, url_prefix='/api/attendance')
     return app
 
 
@@ -195,6 +197,144 @@ def test_enrollment_date_empty_fallback_and_validations():
             json={'enrollment_date': '2025-07-05'},
         )
         assert res_conflict.status_code == 400
+
+
+def test_attendance_temporal_validity_enrollment_and_exit_dates():
+    """Caso real CMCI:
+    - Calderón Chávez Julián Miqueas: ingresó en noviembre 2026, egresó el 11/12/2026 -> visible hasta 11/12/2026 inclusive.
+    - Campuzano Tamayo Lucas Joaquín: ingresó el 14/12/2026 -> visible recién desde 14/12/2026, nunca el 01..13/12/2026.
+    """
+    app = make_app()
+    with app.app_context():
+        db.create_all()
+        tenant, user, headers = seed_coordinator(app)
+        client = app.test_client()
+
+        # 1. Crear Calderón Chávez Julián Miqueas (ingreso nov 2026, luego egreso 11/12/2026)
+        r_julian = client.post(
+            '/api/children',
+            headers=headers,
+            json={
+                'first_name': 'JULIAN MIQUEAS',
+                'last_name': 'CALDERON CHAVEZ',
+                'cedula': '0968057976',
+                'birth_date': '2025-07-24',
+                'enrollment_date': '2026-11-10',
+                'gender': 'masculino',
+                'status': 'activo',
+            },
+        )
+        assert r_julian.status_code == 201, r_julian.get_json()
+        julian_id = r_julian.get_json()['child']['id']
+
+        # Registrar asistencia de Julián el 08/12 y el 11/12 antes/durante su egreso
+        for d_str in ('2026-12-08', '2026-12-11'):
+            att_res = client.post(
+                '/api/attendance',
+                headers=headers,
+                json={'child_id': julian_id, 'date': d_str, 'status': 'presente'},
+            )
+            assert att_res.status_code == 201, att_res.get_json()
+
+        # Egresar a Julián el 11/12/2026
+        r_exit = client.put(
+            f'/api/children/{julian_id}',
+            headers=headers,
+            json={
+                'status': 'egresado',
+                'exit_date': '2026-12-11',
+                'exit_reason': 'Retiro voluntario de la familia',
+            },
+        )
+        assert r_exit.status_code == 200, r_exit.get_json()
+
+        # 2. Crear Campuzano Tamayo Lucas Joaquín (ingreso 14/12/2026, activo)
+        r_lucas = client.post(
+            '/api/children',
+            headers=headers,
+            json={
+                'first_name': 'LUCAS JOAQUIN',
+                'last_name': 'CAMPUZANO TAMAYO',
+                'cedula': '0968195578',
+                'birth_date': '2025-10-16',
+                'enrollment_date': '2026-12-14',
+                'gender': 'masculino',
+                'status': 'activo',
+            },
+        )
+        assert r_lucas.status_code == 201, r_lucas.get_json()
+        lucas_id = r_lucas.get_json()['child']['id']
+
+        # 3. Nómina en fecha 08/12/2026: debe estar Julián, NO debe estar Lucas
+        list_dec8 = client.get('/api/children?active_on_date=2026-12-08', headers=headers).get_json()['children']
+        ids_dec8 = [c['id'] for c in list_dec8]
+        assert julian_id in ids_dec8
+        assert lucas_id not in ids_dec8
+
+        # Asistencia del 08/12 sigue devolviendo el presente de Julián aunque hoy esté egresado
+        att_dec8 = client.get('/api/attendance?date=2026-12-08', headers=headers).get_json()['attendance']
+        assert any(a['child_id'] == julian_id and a['status'] == 'presente' for a in att_dec8)
+
+        # 4. Nómina en fecha 11/12/2026 (día de egreso inclusive): sigue Julián, NO Lucas
+        ids_dec11 = [c['id'] for c in client.get('/api/children?active_on_date=2026-12-11', headers=headers).get_json()['children']]
+        assert julian_id in ids_dec11
+        assert lucas_id not in ids_dec11
+
+        # 5. Nómina en fecha 12/12/2026: ni Julián (ya egresó) ni Lucas (aún no ingresa)
+        ids_dec12 = [c['id'] for c in client.get('/api/children?active_on_date=2026-12-12', headers=headers).get_json()['children']]
+        assert julian_id not in ids_dec12
+        assert lucas_id not in ids_dec12
+
+        # 6. Nómina en fecha 14/12/2026: SÍ está Lucas, NO está Julián
+        ids_dec14 = [c['id'] for c in client.get('/api/children?active_on_date=2026-12-14', headers=headers).get_json()['children']]
+        assert lucas_id in ids_dec14
+        assert julian_id not in ids_dec14
+
+        # 7. Bloqueo de registro de asistencia fuera de vigencia
+        bad_before = client.post(
+            '/api/attendance',
+            headers=headers,
+            json={'child_id': lucas_id, 'date': '2026-12-08', 'status': 'presente'},
+        )
+        assert bad_before.status_code == 400
+        bad_after = client.post(
+            '/api/attendance',
+            headers=headers,
+            json={'child_id': julian_id, 'date': '2026-12-12', 'status': 'presente'},
+        )
+        assert bad_after.status_code == 400
+
+        ok_lucas = client.post(
+            '/api/attendance',
+            headers=headers,
+            json={'child_id': lucas_id, 'date': '2026-12-14', 'status': 'presente'},
+        )
+        assert ok_lucas.status_code == 201
+
+        # 8. Matriz mensual de asistencia (01/12 al 15/12): incluye a ambos con '—' fuera de vigencia
+        from services.report_generator import ReportGenerator
+        mat = ReportGenerator.generate_attendance_matrix_report(tenant.id, date(2026, 12, 1), date(2026, 12, 15))
+        rows_by_ced = {r['Cédula']: r for r in mat['rows']}
+        assert '0968057976' in rows_by_ced
+        assert '0968195578' in rows_by_ced
+        assert rows_by_ced['0968057976']['08/12'] == 'P'
+        assert rows_by_ced['0968057976']['11/12'] == 'P'
+        assert rows_by_ced['0968057976']['12/12'] == '—'
+        assert rows_by_ced['0968195578']['08/12'] == '—'
+        assert rows_by_ced['0968195578']['14/12'] == 'P'
+
+        # 9. Herramienta de GASTI AI GetAbsentChildrenTool respeta vigencia por fecha
+        from agents.tools.attendance_tools import GetAbsentChildrenTool
+        tool = GetAbsentChildrenTool()
+        res_8 = tool._run(tenant_id=tenant.id, user_id=user.id, date='2026-12-08')
+        assert res_8['success'] is True
+        assert res_8['total_activos'] == 1
+        assert res_8['presentes'] == 1
+
+        res_14 = tool._run(tenant_id=tenant.id, user_id=user.id, date='2026-12-14')
+        assert res_14['success'] is True
+        assert res_14['total_activos'] == 1
+        assert res_14['presentes'] == 1
 
 
 def test_approve_application_custom_enrollment_date():

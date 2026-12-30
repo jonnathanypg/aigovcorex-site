@@ -456,6 +456,9 @@ class ReportGenerator:
             Child.first_name,
             Child.last_name,
             Child.cedula,
+            Child.enrollment_date,
+            Child.exit_date,
+            Child.status.label('child_status'),
             Attendance.status,
             Attendance.tenant_id
         ).join(Child, Attendance.child_id == Child.id).filter(
@@ -465,34 +468,50 @@ class ReportGenerator:
         ).all()
         
         children_query = db.session.query(
-            Child.id, Child.first_name, Child.last_name, Child.tenant_id
+            Child.id,
+            Child.first_name,
+            Child.last_name,
+            Child.cedula,
+            Child.tenant_id,
+            Child.enrollment_date,
+            Child.exit_date,
+            Child.status,
         ).filter(
             Child.tenant_id.in_(tenant_ids),
-            Child.status == 'activo'
+            Child.active_in_period_clause(start_date, end_date),
         ).all()
         
         tenant_map = ReportGenerator._get_tenant_name_map(tenant_ids) if is_global else {}
-        status_map = {'presente': 'P', 'ausente': 'F', 'justificado': 'J', 'atraso': 'A'}
+        status_map = {'presente': 'P', 'ausente': 'F', 'justificado': 'J', 'atraso': 'A', 'tardanza': 'A'}
+        child_bounds = {}
         
         matrix = {}
         for c in children_query:
+            child_bounds[c.id] = (c.enrollment_date, c.exit_date)
             row = {}
             if is_global:
                 row['Centro'] = tenant_map.get(c.tenant_id, 'N/A')
+            row['Cédula'] = c.cedula if c.cedula else 'S/N'
             row['Niño'] = f"{c.last_name}, {c.first_name}"
             for d in date_list:
-                row[d.strftime('%d/%m')] = ''
+                out_of_bounds = (c.enrollment_date and d < c.enrollment_date) or (c.exit_date and d > c.exit_date)
+                row[d.strftime('%d/%m')] = '—' if out_of_bounds else ''
             matrix[c.id] = row
             
         for record in query:
+            enr_d, ext_d = child_bounds.get(record.child_id, (record.enrollment_date, record.exit_date))
+            if (enr_d and record.date < enr_d) or (ext_d and record.date > ext_d):
+                continue
             if record.child_id not in matrix:
+                child_bounds[record.child_id] = (enr_d, ext_d)
                 row = {}
                 if is_global:
                     row['Centro'] = tenant_map.get(record.tenant_id, 'N/A')
                 row['Cédula'] = record.cedula if record.cedula else 'S/N'
                 row['Niño'] = f"{record.last_name}, {record.first_name}"
                 for d in date_list:
-                    row[d.strftime('%d/%m')] = ''
+                    out_of_bounds = (enr_d and d < enr_d) or (ext_d and d > ext_d)
+                    row[d.strftime('%d/%m')] = '—' if out_of_bounds else ''
                 matrix[record.child_id] = row
                 
             header_key = record.date.strftime('%d/%m')

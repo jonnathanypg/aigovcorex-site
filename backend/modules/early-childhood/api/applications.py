@@ -193,8 +193,40 @@ def create_application():
         db.session.add(application)
         db.session.flush()
         
-        # 5. Crear ficha de vulnerabilidad si se proporcionó
-        if 'vulnerability' in data:
+        # 5. Crear ficha de vulnerabilidad CMCI 2026 (o legada si aplica)
+        if isinstance(data.get('vulnerability_cmci'), dict):
+            from models.cmci import VulnerabilityAssessment
+            from services.scoring import vulnerability_engine as VE
+            from services.scoring.params_store import ParamStore
+
+            v_payload = data['vulnerability_cmci']
+            params = ParamStore().get(f"center:{tenant_id}")
+            v_res = VE.compute(v_payload, params)
+
+            va = VulnerabilityAssessment(
+                center_id=tenant_id,
+                child_id=child.id,
+                assessed_at=date.today(),
+                birth_date=child.birth_date,
+                age_months=v_res.get('age_months'),
+                in_range=(v_res.get('age_range') == 'EN RANGO') if v_res.get('age_range') is not None else True,
+                answers=v_payload,
+                scores=v_res.get('scores'),
+                subtotals=v_res.get('subtotals'),
+                total=round(float(v_res['total']), 2),
+                level=v_res['level'],
+                semaphore=v_res['semaphore'],
+                protection_alert=bool(v_res['protection_flag']),
+                priority=v_res['priority'],
+                childcare_need=v_res['childcare_need'],
+                alerts=v_res.get('alerts'),
+                status='Completa' if not v_res.get('is_provisional') else 'En proceso',
+                created_by=user.id,
+            )
+            db.session.add(va)
+            db.session.flush()
+            application.priority_score = round(float(v_res['total']), 2)
+        elif 'vulnerability' in data:
             vuln_data = data['vulnerability']
             vulnerability = VulnerabilityForm(
                 child_id=child.id,

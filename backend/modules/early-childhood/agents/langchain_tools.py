@@ -499,6 +499,18 @@ Input: {'child_name': 'Juan Pérez', 'message': 'Texto del mensaje', 'user_id': 
         if not child_name or not message or not license_id or not user_id:
             return {'success': False, 'error': 'Se requiere child_name, message, user_id y license_id'}
 
+        try:
+            from utils.agent_policy import get_policy_for_user
+            allow_wa, _ = get_policy_for_user(user_id=user_id, license_id=license_id)
+            if not allow_wa:
+                return {
+                    'success': False,
+                    'blocked_by_policy': True,
+                    'error': 'El envío de mensajes por WhatsApp desde el agente virtual está bloqueado por política de seguridad del administrador.'
+                }
+        except Exception:
+            pass
+
         
         # Get calling user for permission check
         from models.user import User

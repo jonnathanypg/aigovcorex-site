@@ -178,6 +178,43 @@ class Child(db.Model, BaseModel):
     
     def __repr__(self):
         return f'<Child {self.full_name}>'
+
+    def is_active_on_date(self, target_date: date) -> bool:
+        """Retorna True si el niño estaba matriculado y vigente en `target_date`."""
+        if not target_date:
+            return self.status == 'activo'
+        if self.status not in ('activo', 'egresado'):
+            return False
+        if self.enrollment_date and target_date < self.enrollment_date:
+            return False
+        if self.status == 'egresado':
+            if not self.exit_date or target_date > self.exit_date:
+                return False
+        elif self.exit_date and target_date > self.exit_date:
+            return False
+        return True
+
+    @classmethod
+    def active_on_date_clause(cls, target_date: date):
+        """Cláusula SQLAlchemy: niños vigentes para asistencia en `target_date`."""
+        from sqlalchemy import and_, or_
+        enrolled_ok = or_(cls.enrollment_date.is_(None), cls.enrollment_date <= target_date)
+        not_exited_yet = or_(
+            and_(cls.status == 'activo', or_(cls.exit_date.is_(None), cls.exit_date >= target_date)),
+            and_(cls.status == 'egresado', cls.exit_date.isnot(None), cls.exit_date >= target_date),
+        )
+        return and_(enrolled_ok, not_exited_yet)
+
+    @classmethod
+    def active_in_period_clause(cls, start_date: date, end_date: date):
+        """Cláusula SQLAlchemy: niños vigentes en al menos un día del rango [start_date, end_date]."""
+        from sqlalchemy import and_, or_
+        enrolled_before_end = or_(cls.enrollment_date.is_(None), cls.enrollment_date <= end_date)
+        active_after_start = or_(
+            and_(cls.status == 'activo', or_(cls.exit_date.is_(None), cls.exit_date >= start_date)),
+            and_(cls.status == 'egresado', cls.exit_date.isnot(None), cls.exit_date >= start_date),
+        )
+        return and_(enrolled_before_end, active_after_start)
     
     def to_dict(self):
         """Convert to dictionary"""

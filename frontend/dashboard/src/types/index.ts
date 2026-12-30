@@ -62,6 +62,9 @@ export interface Child {
     gender: 'M' | 'F';
     status: 'activo' | 'inactivo' | 'egresado' | 'lista_espera';
     enrollment_date: string;
+    exit_date?: string | null;
+    exit_reason?: string | null;
+    exit_notes?: string | null;
     assigned_group?: string;
     assigned_educator_id?: number | null;
     assigned_educator_name?: string | null;

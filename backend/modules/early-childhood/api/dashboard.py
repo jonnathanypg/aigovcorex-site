@@ -102,24 +102,27 @@ def get_stats():
             'tenant_name': user.tenant.name if user.tenant else 'Desconocido'
         }), 200
 
-    # Execute Aggregated Queries
+    # Execute Aggregated Queries (respetando vigencia temporal enrollment_date / exit_date)
+    eval_date = period_end if has_custom_range else today
     total_children = Child.query.filter(
-        Child.tenant_id.in_(target_tenant_ids), 
-        Child.status == 'activo'
+        Child.tenant_id.in_(target_tenant_ids),
+        Child.active_on_date_clause(eval_date),
     ).count()
     
     total_expected = total_children
     
-    present_today = Attendance.query.filter(
+    present_today = Attendance.query.join(Child, Attendance.child_id == Child.id).filter(
         Attendance.tenant_id.in_(target_tenant_ids),
         Attendance.date >= period_start,
         Attendance.date <= period_end,
-        Attendance.status == 'presente'
+        Attendance.status == 'presente',
+        Child.active_in_period_clause(period_start, period_end),
     ).count()
-    total_in_period = Attendance.query.filter(
+    total_in_period = Attendance.query.join(Child, Attendance.child_id == Child.id).filter(
         Attendance.tenant_id.in_(target_tenant_ids),
         Attendance.date >= period_start,
-        Attendance.date <= period_end
+        Attendance.date <= period_end,
+        Child.active_in_period_clause(period_start, period_end),
     ).count() if has_custom_range else 0
     
     pending_apps = Application.query.filter(

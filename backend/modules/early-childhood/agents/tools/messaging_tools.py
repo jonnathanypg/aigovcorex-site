@@ -2,7 +2,14 @@
 Messaging Tools for AI Agent
 Enable the agent to find parent contacts and send WhatsApp messages
 """
-from langchain.tools import BaseTool
+try:
+    from langchain.tools import BaseTool
+except ImportError:  # pragma: no cover
+    try:
+        from langchain_core.tools import BaseTool
+    except ImportError:
+        class BaseTool:  # type: ignore
+            pass
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Type
 from models import db
@@ -19,7 +26,7 @@ WHATSAPP_API_URL = os.getenv('WHATSAPP_API_URL', 'http://localhost:3001')
 
 
 def check_messaging_permission(user_id: int) -> bool:
-    """Check if user has permission to use messaging tools"""
+    """Check if user has permission to use messaging tools (respects deterministic license policy)"""
     if not user_id:
         return False
     allowed_roles = [
@@ -27,6 +34,13 @@ def check_messaging_permission(user_id: int) -> bool:
         'admin', 'administrative', 'supervisor', 'doctor', 'nutritionist',
         'psychologist', 'social_worker', 'worker', 'super_admin'
     ]
+    try:
+        from utils.agent_policy import get_policy_for_user
+        allow_wa, _ = get_policy_for_user(user_id=user_id)
+        if not allow_wa:
+            return False
+    except Exception:
+        pass
     try:
         from services.identity_resolver import IdentityResolver
         user = IdentityResolver.get_user_or_virtual(user_id)

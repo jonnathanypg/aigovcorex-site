@@ -269,7 +269,7 @@ def stream_message():
 @chat_bp.route('/history', methods=['GET'])
 @tenant_required
 def get_history():
-    """Get conversation history for current user"""
+    """Get active (non-cleared) conversation history for current user"""
     try:
         tenant_id = TenantContext.get_current_tenant_id()
         user = TenantContext.get_current_user()
@@ -278,24 +278,47 @@ def get_history():
         from sqlalchemy import text
         
         try:
-            query = text("""
-                SELECT id, channel, message_text, agent_response, agent_used, 
-                       confidence_score, database_action, created_at
-                FROM conversation_history
-                WHERE tenant_id = :tenant_id AND user_id = :user_id
-                ORDER BY created_at DESC
-                LIMIT 50
-            """)
+            if tenant_id is not None:
+                query = text("""
+                    SELECT id, channel, message_text, agent_response, agent_used, 
+                           confidence_score, database_action, created_at
+                    FROM conversation_history
+                    WHERE tenant_id = :tenant_id AND (user_id = :user_id OR sender_identifier = :sender_id)
+                      AND (is_cleared IS NULL OR is_cleared = 0)
+                    ORDER BY created_at DESC
+                    LIMIT 50
+                """)
+                params = {'tenant_id': tenant_id, 'user_id': user.id, 'sender_id': str(user.id)}
+            else:
+                query = text("""
+                    SELECT id, channel, message_text, agent_response, agent_used, 
+                           confidence_score, database_action, created_at
+                    FROM conversation_history
+                    WHERE (user_id = :user_id OR sender_identifier = :sender_id)
+                      AND (is_cleared IS NULL OR is_cleared = 0)
+                    ORDER BY created_at DESC
+                    LIMIT 50
+                """)
+                params = {'user_id': user.id, 'sender_id': str(user.id)}
             
-            result = db.session.execute(query, {
-                'tenant_id': tenant_id,
-                'user_id': user.id
-            })
-            
+            result = db.session.execute(query, params)
             history = [dict(row._mapping) for row in result]
         except Exception:
-            # Table might not exist yet
-            history = []
+            db.session.rollback()
+            try:
+                query = text("""
+                    SELECT id, channel, message_text, agent_response, agent_used, 
+                           confidence_score, database_action, created_at
+                    FROM conversation_history
+                    WHERE (user_id = :user_id OR sender_identifier = :sender_id)
+                    ORDER BY created_at DESC
+                    LIMIT 50
+                """)
+                result = db.session.execute(query, {'user_id': user.id, 'sender_id': str(user.id)})
+                history = [dict(row._mapping) for row in result]
+            except Exception:
+                db.session.rollback()
+                history = []
         
         return jsonify({
             'history': history,
@@ -304,6 +327,69 @@ def get_history():
         
     except Exception as e:
         return jsonify({'error': str(e), 'history': []}), 200
+
+
+@chat_bp.route('/history', methods=['DELETE'])
+@tenant_required
+def clear_chat_history():
+    """Clear active conversation memory for current user in web_chat so the agent does not retain prior context."""
+    try:
+        user = TenantContext.get_current_user()
+        if not user:
+            return jsonify({'error': 'Usuario no autenticado'}), 401
+
+        from models import db
+        from sqlalchemy import text
+
+        cleared_rows = 0
+        # Ensure column is_cleared exists (idempotent)
+        try:
+            db.session.execute(text("ALTER TABLE conversation_history ADD COLUMN is_cleared BOOLEAN DEFAULT 0"))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+
+        params = {'user_id': user.id, 'sender_id': str(user.id)}
+        try:
+            res = db.session.execute(
+                text("""
+                    UPDATE conversation_history
+                    SET is_cleared = 1
+                    WHERE (user_id = :user_id OR sender_identifier = :sender_id)
+                      AND (channel = 'web_chat' OR channel IS NULL)
+                      AND (is_cleared IS NULL OR is_cleared = 0)
+                """),
+                params,
+            )
+            cleared_rows = res.rowcount or 0
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            res = db.session.execute(
+                text("""
+                    DELETE FROM conversation_history
+                    WHERE (user_id = :user_id OR sender_identifier = :sender_id)
+                      AND (channel = 'web_chat' OR channel IS NULL)
+                """),
+                params,
+            )
+            cleared_rows = res.rowcount or 0
+            db.session.commit()
+
+        # Limpiar también memoria en caché/proceso si existe
+        try:
+            from common.core_engine.identity import clear_memory
+            clear_memory(str(user.id))
+        except Exception:
+            pass
+
+        return jsonify({
+            'success': True,
+            'cleared': cleared_rows,
+            'message': 'Historial y memoria de conversación del agente reiniciados correctamente.'
+        }), 200
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 
 @chat_bp.route('/tools', methods=['GET'])

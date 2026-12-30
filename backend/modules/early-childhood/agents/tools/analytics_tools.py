@@ -3,7 +3,14 @@ Analytics Tools for AI Agent
 Enable the agent to perform data analysis and retrieval of aggregate metrics.
 Supports both single-tenant (coordinator) and multi-tenant (license_admin) scope.
 """
-from langchain.tools import BaseTool
+try:
+    from langchain.tools import BaseTool
+except ImportError:  # pragma: no cover
+    try:
+        from langchain_core.tools import BaseTool
+    except ImportError:
+        class BaseTool:  # type: ignore
+            pass
 from typing import Type, Optional, List
 from models import db
 from models.attendance import Attendance
@@ -78,6 +85,32 @@ def resolve_tenant_ids(tenant_id, user_id):
     return []
 
 
+def resolve_center_by_name(center_name: str, allowed_ids: List[int]) -> Optional[int]:
+    """Resuelve un nombre parcial de centro (ej. 'Orquídeas') dentro de `allowed_ids`."""
+    if not center_name or not allowed_ids:
+        return None
+    try:
+        import unicodedata
+        from models.tenant import Tenant
+
+        def _norm(s: str) -> str:
+            s = unicodedata.normalize('NFD', s or '')
+            return ''.join(ch for ch in s if unicodedata.category(ch) != 'Mn').lower().strip()
+
+        q = _norm(str(center_name))
+        if not q:
+            return None
+        tenants = Tenant.query.filter(Tenant.id.in_(allowed_ids)).all()
+        for t in tenants:
+            tn = _norm(t.name)
+            code = _norm(getattr(t, 'cmci_code', '') or '')
+            if q == tn or (code and q == code) or q in tn or tn in q:
+                return t.id
+    except Exception:
+        pass
+    return None
+
+
 class GetTenantAnalyticsTool(BaseTool):
     """Tool to get aggregate analytics for a tenant or across all tenants (license_admin)"""
     name: str = "get_tenant_analytics"
@@ -96,6 +129,24 @@ class GetTenantAnalyticsTool(BaseTool):
 
         # Resolve tenant scope (single or multi-tenant)
         target_ids = resolve_tenant_ids(tenant_id, user_id)
+        center_name = kwargs.get('center_name')
+        if center_name and target_ids:
+            matched_cid = resolve_center_by_name(center_name, target_ids)
+            if matched_cid:
+                target_ids = [matched_cid]
+
+        if len(target_ids) > 1 and not tenant_id:
+            try:
+                from utils.agent_policy import get_policy_for_user
+                _, allow_mc = get_policy_for_user(user_id=user_id)
+                if not allow_mc:
+                    return {
+                        'success': False,
+                        'blocked_by_policy': True,
+                        'error': 'Por política configurada en el agente virtual, no está permitido mostrar métricas consolidadas de varios centros a la vez. Indique o seleccione un centro específico.'
+                    }
+            except Exception:
+                pass
         
         if not target_ids:
             return {

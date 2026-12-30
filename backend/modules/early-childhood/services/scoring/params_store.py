@@ -139,7 +139,7 @@ def bump_version(current):
 
 
 def validate(params):
-    """Checks F14/G14 + E51/E53:E60 + socio 1.0 + rangos. Lanza ValueError."""
+    """Checks CMCI 2026: dims=100, globales=100, por-dim=100, NSE=1000, pobreza>0, rangos 0-100."""
     errors = []
     vuln = params.get("vulnerability", {})
     dims = vuln.get("dimensions", [])
@@ -158,9 +158,20 @@ def validate(params):
         if abs(s - 100) > 0.05:
             errors.append(f"{dim} suma {s}, debe 100")
     socio = params.get("socioeconomic", {})
-    w_sum = sum(w.get("w", 0) for w in socio.get("weights", []))
-    if abs(w_sum - 1.0) > 1e-9:
-        errors.append(f"pesos socio suman {w_sum}, debe 1.0")
+    if socio.get("weights"):
+        w_sum = sum(w.get("w", 0) for w in socio.get("weights", []))
+        if abs(w_sum - 1.0) > 1e-9:
+            errors.append(f"pesos socio suman {w_sum}, debe 1.0")
+    if socio.get("nse_dimensions"):
+        nse_max = sum(d.get("max_score", 0) for d in socio["nse_dimensions"])
+        if abs(nse_max - 1000) > 0.01:
+            errors.append(f"NSE max_score suma {nse_max}, debe 1000")
+    pov = socio.get("poverty_lines") or {}
+    if pov:
+        lp = float(pov.get("linea_pobreza") or 0)
+        lpe = float(pov.get("linea_pobreza_extrema") or 0)
+        if lp <= 0 or lpe <= 0 or lpe >= lp:
+            errors.append(f"líneas de pobreza inválidas: LP={lp}, LPE={lpe}")
     for r in vuln.get("ranges", []):
         if r.get("from", 0) < 0 or r.get("to", 0) > 100:
             errors.append(f"rango fuera de 0-100: {r}")

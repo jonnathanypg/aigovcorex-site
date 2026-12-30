@@ -455,11 +455,16 @@ export function ChatWidget() {
         }
     };
 
-    const clearHistory = () => {
+    const clearHistory = async () => {
         setMessages([]);
         const user = authService.getStoredUser();
         if (user && typeof window !== 'undefined') {
             localStorage.removeItem(`${CHAT_HISTORY_KEY}_${user.id}`);
+        }
+        try {
+            await chatService.clearHistory();
+        } catch (err) {
+            console.error('Error clearing server-side chat history:', err);
         }
     };
 

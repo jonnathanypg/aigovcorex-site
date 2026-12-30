@@ -54,6 +54,8 @@ class License(db.Model):
     agent_personality = db.Column(db.Text, nullable=True)
     agent_icon_path = db.Column(db.String(500), nullable=True)
     agent_voice = db.Column(db.String(100), nullable=True, default='es-EC-LuisNeural')
+    agent_allow_whatsapp_sending = db.Column(db.Boolean, nullable=True, default=True)
+    agent_allow_multicenter_view = db.Column(db.Boolean, nullable=True, default=True)
 
     # ── Canales de Mensajería — WhatsApp ─────────────────────────────
     whatsapp_connected = db.Column(db.Boolean, default=False)
@@ -165,6 +167,8 @@ class License(db.Model):
             'agent_personality': self.agent_personality,
             'agent_icon_path': self.agent_icon_path,
             'agent_voice': self.agent_voice,
+            'agent_allow_whatsapp_sending': True if self.agent_allow_whatsapp_sending is None else bool(self.agent_allow_whatsapp_sending),
+            'agent_allow_multicenter_view': True if self.agent_allow_multicenter_view is None else bool(self.agent_allow_multicenter_view),
             # WhatsApp
             'whatsapp_connected': self.whatsapp_connected,
             'whatsapp_phone': self.whatsapp_phone,

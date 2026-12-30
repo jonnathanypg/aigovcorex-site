@@ -21,11 +21,13 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Baby, Users, MapPin, BarChart3, ChevronLeft, ChevronRight, Save, Check } from "lucide-react";
+import { Loader2, Baby, Users, MapPin, BarChart3, ShieldAlert, ChevronLeft, ChevronRight, Save, Check } from "lucide-react";
 import { applicationsService } from "@/services/applications.service";
 import { cn } from "@/lib/utils";
 import { authService } from "@/services/auth.service";
 import { licenseAdminService } from "@/services/license-admin.service";
+import { VULN_DIMS, VULN_INDICATORS, optionsOf } from "@/lib/cmci/params";
+import { computeVulnerability, optionScore, I32_NA_TEXT } from "@/lib/cmci/engine";
 
 // ─── Dropdown Options ─────────────────────────────────────────────
 const NATIONALITY_OPTIONS = [
@@ -128,6 +130,7 @@ const STEPS = [
     { id: 2, title: "Representante", icon: Users },
     { id: 3, title: "Domicilio", icon: MapPin },
     { id: 4, title: "Perfil Socioeconómico", icon: BarChart3 },
+    { id: 5, title: "Ficha de Vulnerabilidad", icon: ShieldAlert },
 ];
 
 // ─── Component ─────────────────────────────────────────────
@@ -216,6 +219,32 @@ export function CreateApplicationDialog({ children, onSuccess, applicationId, op
     const [migrantOrigin, setMigrantOrigin] = useState("");
     const [socialRisks, setSocialRisks] = useState<string[]>([]);
 
+    // ── Step 5: Ficha de Vulnerabilidad CMCI 2026 ──
+    const [vulnIngreso, setVulnIngreso] = useState("450");
+    const [vulnGasto, setVulnGasto] = useState("400");
+    const [vulnIntegrantes, setVulnIntegrantes] = useState("4");
+    const [vulnPerceptores, setVulnPerceptores] = useState("1");
+    const [vulnNna, setVulnNna] = useState("2");
+    const [vulnDormitorios, setVulnDormitorios] = useState("2");
+    const [vulnResponses, setVulnResponses] = useState<Record<string, string>>({});
+
+    const vulnPreview = useMemo(() => {
+        const scoreMap: Record<string, number | null> = {};
+        for (const [k, text] of Object.entries(vulnResponses)) {
+            if (k === "I3.2" && text === I32_NA_TEXT) continue;
+            if (text) scoreMap[k] = optionScore(k, text);
+        }
+        return computeVulnerability(scoreMap, {
+            ingresoTotal: Number(vulnIngreso) || 0,
+            gastoTotal: Number(vulnGasto) || 0,
+            integrantes: Math.max(1, Number(vulnIntegrantes) || 1),
+            perceptores: Math.max(0, Number(vulnPerceptores) || 0),
+            nna: Math.max(0, Number(vulnNna) || 0),
+            dormitorios: Math.max(0, Number(vulnDormitorios) || 0),
+            i32NoAplica: vulnResponses["I3.2"] === I32_NA_TEXT,
+        }, { treatMissingAsProvisional: true });
+    }, [vulnIngreso, vulnGasto, vulnIntegrantes, vulnPerceptores, vulnNna, vulnDormitorios, vulnResponses]);
+
     // ── Helpers ──
     const resetForm = () => {
         setCurrentStep(1);
@@ -266,6 +295,7 @@ export function CreateApplicationDialog({ children, onSuccess, applicationId, op
             case 2: return isStep2Valid;
             case 3: return isStep3Valid;
             case 4: return isStep4Valid;
+            case 5: return true;
             default: return false;
         }
     }, [currentStep, isStep1Valid, isStep2Valid, isStep3Valid, isStep4Valid]);
@@ -318,6 +348,17 @@ export function CreateApplicationDialog({ children, onSuccess, applicationId, op
                 mobility_status: mobilityStatus,
                 migrant_origin: mobilityStatus !== "no_aplica" ? migrantOrigin : null,
                 social_risks: socialRisks,
+                // Step 5: Ficha de Vulnerabilidad CMCI 2026
+                vulnerability_cmci: {
+                    ingreso_total: Number(vulnIngreso) || 0,
+                    gasto_total: Number(vulnGasto) || 0,
+                    integrantes: Math.max(1, Number(vulnIntegrantes) || 1),
+                    perceptores: Math.max(0, Number(vulnPerceptores) || 0),
+                    nna: Math.max(0, Number(vulnNna) || 0),
+                    dormitorios: Math.max(0, Number(vulnDormitorios) || 0),
+                    responses: vulnResponses,
+                    birth_date: childBirthDate || null,
+                },
             };
 
             if (isLicenseAdmin && tenantId) {
@@ -657,6 +698,56 @@ export function CreateApplicationDialog({ children, onSuccess, applicationId, op
                             {currentStep === 2 && renderStep2()}
                             {currentStep === 3 && renderStep3()}
                             {currentStep === 4 && renderStep4()}
+                            {currentStep === 5 && (
+                                <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-1">
+                                    <div className="rounded-lg border p-3 bg-muted/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                        <div>
+                                            <span className="font-semibold">Puntaje CMCI 2026:</span>{" "}
+                                            <span className="font-bold text-sm">{vulnPreview.total.toFixed(1)} / 100</span>{" "}
+                                            ({vulnPreview.level} · {vulnPreview.semaphore})
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">{vulnPreview.priority}</span>
+                                            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">{vulnPreview.provisionalLabel}</span>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                        <div><Label className="text-xs">Ingreso total ($)</Label><Input type="number" value={vulnIngreso} onChange={(e) => setVulnIngreso(e.target.value)} /></div>
+                                        <div><Label className="text-xs">Gasto total ($)</Label><Input type="number" value={vulnGasto} onChange={(e) => setVulnGasto(e.target.value)} /></div>
+                                        <div><Label className="text-xs">Integrantes hogar</Label><Input type="number" value={vulnIntegrantes} onChange={(e) => setVulnIntegrantes(e.target.value)} /></div>
+                                        <div><Label className="text-xs">Perceptores ingreso</Label><Input type="number" value={vulnPerceptores} onChange={(e) => setVulnPerceptores(e.target.value)} /></div>
+                                        <div><Label className="text-xs">NNA en el hogar</Label><Input type="number" value={vulnNna} onChange={(e) => setVulnNna(e.target.value)} /></div>
+                                        <div><Label className="text-xs">Dormitorios</Label><Input type="number" value={vulnDormitorios} onChange={(e) => setVulnDormitorios(e.target.value)} /></div>
+                                    </div>
+                                    {VULN_DIMS.map((dim) => {
+                                        const inds = VULN_INDICATORS.filter((i) => i.dim === dim.code && !i.auto);
+                                        if (!inds.length) return null;
+                                        return (
+                                            <div key={dim.code} className="border rounded-lg p-3 space-y-2">
+                                                <div className="text-xs font-semibold text-primary">{dim.code} · {dim.name} ({dim.weight}%)</div>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                                    {inds.map((ind) => (
+                                                        <div key={ind.id} className="space-y-1">
+                                                            <Label className="text-[11px]">{ind.id} · {ind.variable}</Label>
+                                                            <Select
+                                                                value={vulnResponses[ind.id] || ""}
+                                                                onValueChange={(val) => setVulnResponses((prev) => ({ ...prev, [ind.id]: val }))}
+                                                            >
+                                                                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                                                                <SelectContent>
+                                                                    {optionsOf(ind.id).map((opt) => (
+                                                                        <SelectItem key={opt.text} value={opt.text} className="text-xs">{opt.text}</SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
 
                         {/* ── Footer Navigation ── */}
@@ -671,7 +762,7 @@ export function CreateApplicationDialog({ children, onSuccess, applicationId, op
                                 </Button>
                             )}
 
-                            {currentStep < 4 ? (
+                            {currentStep < 5 ? (
                                 <Button
                                     type="button"
                                     disabled={!isCurrentStepValid}

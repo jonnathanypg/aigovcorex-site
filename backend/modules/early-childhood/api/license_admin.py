@@ -1180,6 +1180,21 @@ def update_license_customization(license_admin):
         elif request.is_json and 'timezone' in request.json:
              license_obj.timezone = request.json['timezone']
 
+        def _parse_bool(val):
+            if isinstance(val, bool):
+                return val
+            return str(val).strip().lower() in ('1', 'true', 'yes', 'si', 'sí', 'on')
+
+        if 'agent_allow_whatsapp_sending' in request.form:
+            license_obj.agent_allow_whatsapp_sending = _parse_bool(request.form['agent_allow_whatsapp_sending'])
+        elif request.is_json and 'agent_allow_whatsapp_sending' in request.json:
+            license_obj.agent_allow_whatsapp_sending = _parse_bool(request.json['agent_allow_whatsapp_sending'])
+
+        if 'agent_allow_multicenter_view' in request.form:
+            license_obj.agent_allow_multicenter_view = _parse_bool(request.form['agent_allow_multicenter_view'])
+        elif request.is_json and 'agent_allow_multicenter_view' in request.json:
+            license_obj.agent_allow_multicenter_view = _parse_bool(request.json['agent_allow_multicenter_view'])
+
         # 2. Handle Agent Icon Upload
         if 'agent_icon' in request.files:
             file = request.files['agent_icon']

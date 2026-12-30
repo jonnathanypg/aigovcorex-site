@@ -6,8 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { Loader2, Plus, Trash2, Bot, Upload, Globe } from 'lucide-react';
+import { Loader2, Plus, Trash2, Bot, Upload, Globe, ShieldCheck } from 'lucide-react';
 import { licenseAdminService, type SponsorLogo } from '@/services/license-admin.service';
 import { useAgentRefresh, dispatchAgentConfigChanged } from '@/hooks/use-agent-refresh';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -39,6 +40,8 @@ export function AgentConfigModal({ isOpen, onClose }: AgentConfigModalProps) {
     const [agentVoice, setAgentVoice] = useState('es-EC-LuisNeural');
     const [agentIcon, setAgentIcon] = useState<string | null>(null);
     const [agentIconFile, setAgentIconFile] = useState<File | null>(null); // For upload
+    const [agentAllowWhatsapp, setAgentAllowWhatsapp] = useState(true);
+    const [agentAllowMulticenter, setAgentAllowMulticenter] = useState(true);
 
     const [availableVoices, setAvailableVoices] = useState<any[]>([]);
 
@@ -72,6 +75,8 @@ export function AgentConfigModal({ isOpen, onClose }: AgentConfigModalProps) {
                 setAgentPersonality(dashboardData.license.agent_personality || 'Eres un asistente útil y amable.');
                 setAgentIcon(dashboardData.license.agent_icon_path || null);
                 setAgentVoice(dashboardData.license.agent_voice || 'es-EC-LuisNeural');
+                setAgentAllowWhatsapp(dashboardData.license.agent_allow_whatsapp_sending !== false);
+                setAgentAllowMulticenter(dashboardData.license.agent_allow_multicenter_view !== false);
                 setTimezone(dashboardData.license.timezone || 'America/Guayaquil');
                 setHeaderBanner((dashboardData.license as any).header_banner_path || null);
                 setFooterBanner((dashboardData.license as any).footer_banner_path || null);
@@ -109,7 +114,9 @@ export function AgentConfigModal({ isOpen, onClose }: AgentConfigModalProps) {
                 agent_personality: agentPersonality,
                 agent_icon: agentIconFile, // Send file if selected
                 agent_voice: agentVoice,
-                timezone: timezone
+                timezone: timezone,
+                agent_allow_whatsapp_sending: agentAllowWhatsapp,
+                agent_allow_multicenter_view: agentAllowMulticenter,
             });
             toast.success('Configuración actualizada');
             // Avisar al ChatWidget (botón flotante + sidebar) para que
@@ -324,17 +331,56 @@ export function AgentConfigModal({ isOpen, onClose }: AgentConfigModalProps) {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="personality">Personalidad / Prompt del Sistema</Label>
+                                <Label htmlFor="personality">Personalidad / Prompt del Sistema (Directivas Obligatorias)</Label>
                                 <Textarea
                                     id="personality"
                                     value={agentPersonality}
                                     onChange={(e) => setAgentPersonality(e.target.value)}
-                                    placeholder="Instrucciones base para la personalidad del agente..."
+                                    placeholder="Instrucciones base y restricciones obligatorias para el comportamiento del agente..."
                                     className="min-h-[100px]"
                                 />
                                 <p className="text-xs text-muted-foreground">
-                                    Define el tono, estilo y reglas de comportamiento del agente.
+                                    Define el tono, estilo y reglas de máxima precedencia del agente.
                                 </p>
+                            </div>
+
+                            <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3.5">
+                                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                                    <ShieldCheck className="h-4 w-4 text-primary" />
+                                    <span>Permisos y Bloqueos Deterministas de Seguridad</span>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-2.5">
+                                    <div className="space-y-0.5">
+                                        <Label htmlFor="allow-whatsapp-switch" className="text-xs font-medium cursor-pointer">
+                                            Permitir envío de mensajes WhatsApp por el Agente
+                                        </Label>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Si se desactiva, bloquea a nivel de servidor el envío de mensajes y difusiones por WhatsApp.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="allow-whatsapp-switch"
+                                        checked={agentAllowWhatsapp}
+                                        onCheckedChange={setAgentAllowWhatsapp}
+                                    />
+                                </div>
+
+                                <div className="flex items-center justify-between gap-4 border-t border-border/50 pt-2.5">
+                                    <div className="space-y-0.5">
+                                        <Label htmlFor="allow-multicenter-switch" className="text-xs font-medium cursor-pointer">
+                                            Permitir respuestas multi-centro en Vista Global
+                                        </Label>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Si se desactiva, prohíbe mostrar varios centros simultáneamente y exige consultar un centro específico.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="allow-multicenter-switch"
+                                        checked={agentAllowMulticenter}
+                                        onCheckedChange={setAgentAllowMulticenter}
+                                    />
+                                </div>
                             </div>
 
                             <DialogFooter>

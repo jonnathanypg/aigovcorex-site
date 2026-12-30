@@ -11,16 +11,21 @@ from utils.time_utils import get_today_date, get_current_time
 attendance_bp = Blueprint('attendance', __name__, url_prefix='/attendance')
 
 
-def _educator_child_ids(user):
-    """Ids de niños asignados a la educadora (solo si rol educadora/educator)."""
+def _educator_child_ids(user, target_date=None, start_date=None, end_date=None):
+    """Ids de niños asignados a la educadora (respetando vigencia temporal si se provee fecha)."""
     if user.role.name not in ['educadora', 'educator']:
         return None
-    assigned = [c.id for c in Child.query.filter_by(
+    q = Child.query.filter_by(
         tenant_id=user.tenant_id,
         assigned_educator_id=user.id,
-        status='activo'
-    ).all()]
-    return assigned
+    )
+    if target_date is not None:
+        q = q.filter(Child.active_on_date_clause(target_date))
+    elif start_date is not None and end_date is not None:
+        q = q.filter(Child.active_in_period_clause(start_date, end_date))
+    else:
+        q = q.filter(Child.status == 'activo')
+    return [c.id for c in q.all()]
 
 @attendance_bp.route('', methods=['GET'])
 @tenant_required
@@ -33,7 +38,10 @@ def get_attendance():
         date_str = request.args.get('date', today_date)
         attendance_date = datetime.strptime(date_str, '%Y-%m-%d').date()
         
-        query = Attendance.query.filter_by(date=attendance_date)
+        query = Attendance.query.join(Child, Attendance.child_id == Child.id).filter(
+            Attendance.date == attendance_date,
+            Child.active_on_date_clause(attendance_date),
+        )
         
         if is_multi_center_role(current_user):
             from models.license import LicenseAdmin
@@ -43,21 +51,21 @@ def get_attendance():
             lic_admin = LicenseAdmin.query.filter_by(user_id=current_user.id).first()
             
             # Base filter: tenants in license
-            query = query.join(Tenant).filter(Tenant.license_id == lic_admin.license_id)
+            query = query.join(Tenant, Attendance.tenant_id == Tenant.id).filter(Tenant.license_id == lic_admin.license_id)
             
             if requested_tenant_id and requested_tenant_id != 'all':
                 query = query.filter(Attendance.tenant_id == requested_tenant_id)
         elif current_user.role.name in ['educadora', 'educator']:
             tenant_id = TenantContext.get_current_tenant_id()
-            query = query.filter_by(tenant_id=tenant_id)
-            child_ids = _educator_child_ids(current_user)
+            query = query.filter(Attendance.tenant_id == tenant_id)
+            child_ids = _educator_child_ids(current_user, target_date=attendance_date)
             if child_ids:
                 query = query.filter(Attendance.child_id.in_(child_ids))
             else:
                 query = query.filter(db.false())
         else:
             tenant_id = TenantContext.get_current_tenant_id()
-            query = query.filter_by(tenant_id=tenant_id)
+            query = query.filter(Attendance.tenant_id == tenant_id)
             
         records = query.all()
         return jsonify({'attendance': [r.to_dict() for r in records]}), 200
@@ -103,6 +111,18 @@ def mark_attendance():
             tenant_id = child.tenant_id
 
     target_date = datetime.strptime(data.get('date', get_today_date(user).isoformat()), '%Y-%m-%d').date()
+    if child.enrollment_date and target_date < child.enrollment_date:
+        return jsonify({
+            'error': f'No se puede registrar asistencia el {target_date.isoformat()} porque el niño/a ingresó el {child.enrollment_date.isoformat()}'
+        }), 400
+    if child.exit_date and target_date > child.exit_date:
+        return jsonify({
+            'error': f'No se puede registrar asistencia el {target_date.isoformat()} porque el niño/a egresó el {child.exit_date.isoformat()}'
+        }), 400
+    if not child.is_active_on_date(target_date):
+        return jsonify({
+            'error': f'El niño/a no se encuentra vigente para asistencia en la fecha {target_date.isoformat()}'
+        }), 400
     status = data['status']
     
     # Prevenir UniqueConstraint error con Upsert
@@ -133,7 +153,8 @@ def mark_attendance():
             attendance.arrival_time = datetime.strptime(input_time[:5], '%H:%M').time()
         elif not attendance.arrival_time:
             # Solo asignar hora actual si es nuevo o no tenía
-            attendance.arrival_time = get_current_time(user)
+            cur_t = get_current_time(user)
+            attendance.arrival_time = cur_t.time() if hasattr(cur_t, 'time') else cur_t
         # Limpiar razón de ausencia si cambia de ausente a presente
         attendance.notes = None
     elif status in ('ausente', 'justificado'):
@@ -181,9 +202,11 @@ def get_attendance_range():
         elif current_user.role.name in ['educadora', 'educator']:
             tenant_id = TenantContext.get_current_tenant_id()
             query = query.filter_by(tenant_id=tenant_id)
-            child_ids = _educator_child_ids(current_user)
+            child_ids = _educator_child_ids(current_user, start_date=start_date, end_date=end_date)
             if child_ids:
                 query = query.filter(Attendance.child_id.in_(child_ids))
+            else:
+                query = query.filter(db.false())
         else:
             tenant_id = TenantContext.get_current_tenant_id()
             query = query.filter_by(tenant_id=tenant_id)

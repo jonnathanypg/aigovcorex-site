@@ -3,6 +3,7 @@ import type { Child } from '@/types';
 
 interface GetChildrenParams {
     status?: string;
+    activeOnDate?: string;
     search?: string;
     tenantId?: number;
     educatorId?: string | number;
@@ -42,6 +43,7 @@ export const childrenService = {
     async getAll(params?: GetChildrenParams): Promise<Child[]> {
         const queryParams = new URLSearchParams();
         if (params?.status) queryParams.append('status', params.status);
+        if (params?.activeOnDate) queryParams.append('active_on_date', params.activeOnDate);
         if (params?.search) queryParams.append('search', params.search);
         if (params?.tenantId) queryParams.append('tenant_id', params.tenantId.toString());
         if (params?.educatorId) queryParams.append('educator_id', params.educatorId.toString());

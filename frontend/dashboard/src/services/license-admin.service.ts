@@ -5,6 +5,8 @@ export interface LicenseCustomization {
     agent_personality?: string;
     agent_icon_path?: string;
     agent_voice?: string;
+    agent_allow_whatsapp_sending?: boolean;
+    agent_allow_multicenter_view?: boolean;
 }
 
 export interface SponsorLogo {
@@ -28,6 +30,8 @@ export interface LicenseAdminDashboard {
         agent_personality?: string;
         agent_icon_path?: string;
         agent_voice?: string;
+        agent_allow_whatsapp_sending?: boolean;
+        agent_allow_multicenter_view?: boolean;
         timezone?: string;
     };
     centers_count: number;
@@ -173,12 +177,20 @@ export const licenseAdminService = {
         agent_icon?: File | null;
         agent_voice?: string;
         timezone?: string;
+        agent_allow_whatsapp_sending?: boolean;
+        agent_allow_multicenter_view?: boolean;
     }) => {
         const formData = new FormData();
-        if (data.agent_name) formData.append('agent_name', data.agent_name);
-        if (data.agent_personality) formData.append('agent_personality', data.agent_personality);
+        if (data.agent_name !== undefined) formData.append('agent_name', data.agent_name);
+        if (data.agent_personality !== undefined) formData.append('agent_personality', data.agent_personality);
         if (data.agent_voice) formData.append('agent_voice', data.agent_voice);
         if (data.timezone) formData.append('timezone', data.timezone);
+        if (data.agent_allow_whatsapp_sending !== undefined) {
+            formData.append('agent_allow_whatsapp_sending', String(data.agent_allow_whatsapp_sending));
+        }
+        if (data.agent_allow_multicenter_view !== undefined) {
+            formData.append('agent_allow_multicenter_view', String(data.agent_allow_multicenter_view));
+        }
         if (data.agent_icon) formData.append('agent_icon', data.agent_icon);
 
         const response = await api.put<{ license: LicenseAdminDashboard['license'] }>(

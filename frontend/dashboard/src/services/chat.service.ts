@@ -198,6 +198,14 @@ export const chatService = {
     },
 
     /**
+     * Clear active conversation history & agent server-side memory for current user
+     */
+    async clearHistory(): Promise<{ success: boolean; cleared?: number; message?: string }> {
+        const { data } = await api.delete<{ success: boolean; cleared?: number; message?: string }>('/api/chat/history');
+        return data;
+    },
+
+    /**
      * Get list of available tools for the agent
      */
     async getTools(): Promise<{ tools: ChatTool[]; count: number; using_langgraph: boolean }> {

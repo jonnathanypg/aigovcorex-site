@@ -22,7 +22,10 @@ def explain_vulnerability(result, answers, params):
         })
     by_dim = {d: round(v, 4) for d, v in result["subtotals"].items()}
     return {"rows": rows, "subtotals": by_dim, "total": round(result["total"], 4),
-            "level": result["level"], "priority": result["priority"],
+            "level": result["level"], "semaphore": result.get("semaphore"),
+            "priority": result["priority"], "active_floors": result.get("active_floors", []),
+            "is_provisional": result.get("is_provisional", False),
+            "provisional_label": result.get("provisional_label", "COMPLETA"),
             "protection_alert": result["protection_alert"]}
 
 

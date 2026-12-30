@@ -94,17 +94,19 @@ export function AttendanceClient({ readOnly = false, tenantId }: AttendanceClien
     // Can perform reset: License Admin, Super Admin, or admin/coordinator
     const canReset = isLicenseAdmin || isSuperAdmin || role === 'license_admin' || role === 'admin' || role === 'coordinator';
 
-    // Load children list
+    // Load children list active on the selected attendance date (respects enrollment_date and exit_date)
+    const selectedDateStr = React.useMemo(() => format(selectedDate, 'yyyy-MM-dd'), [selectedDate]);
+
     const fetchChildren = React.useCallback(async () => {
         try {
-            const data = await childrenService.getAll({ status: 'activo', tenantId });
+            const data = await childrenService.getAll({ activeOnDate: selectedDateStr, tenantId });
             setChildren(data);
         } catch (error) {
             console.error("Error loading children:", error);
         } finally {
             setIsLoading(false);
         }
-    }, [tenantId]);
+    }, [selectedDateStr, tenantId]);
 
     React.useEffect(() => {
         fetchChildren();
@@ -267,13 +269,21 @@ export function AttendanceClient({ readOnly = false, tenantId }: AttendanceClien
     };
 
     const filteredChildren = React.useMemo(() => {
-        if (!filter.trim()) return children;
+        const validOnDate = children.filter(child => {
+            const enr = child.enrollment_date ? String(child.enrollment_date).slice(0, 10) : null;
+            const ext = child.exit_date ? String(child.exit_date).slice(0, 10) : null;
+            if (enr && selectedDateStr < enr) return false;
+            if (child.status === 'egresado' && (!ext || selectedDateStr > ext)) return false;
+            if (ext && selectedDateStr > ext) return false;
+            return child.status === 'activo' || child.status === 'egresado';
+        });
+        if (!filter.trim()) return validOnDate;
         const q = filter.toLowerCase();
-        return children.filter(child =>
+        return validOnDate.filter(child =>
             child.full_name?.toLowerCase().includes(q) ||
             child.cedula?.toLowerCase().includes(q)
         );
-    }, [children, filter]);
+    }, [children, filter, selectedDateStr]);
 
     const attendanceSummary = React.useMemo(() => {
         const summary: Record<AttendanceStatus | "No Registrado", number> = { Presente: 0, Ausente: 0, Retraso: 0, "No Registrado": 0 };
@@ -393,7 +403,14 @@ export function AttendanceClient({ readOnly = false, tenantId }: AttendanceClien
                                         return (
                                             <TableRow key={child.id} className="hover:bg-white/5">
                                                 <TableCell>
-                                                    <div className="font-medium">{child.full_name}</div>
+                                                    <div className="font-medium flex items-center gap-2 flex-wrap">
+                                                        <span>{child.full_name}</span>
+                                                        {child.status === 'egresado' && child.exit_date && (
+                                                            <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                                                                Egresó: {String(child.exit_date).slice(0, 10)}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <div className="text-sm text-muted-foreground">{child.age_display}</div>
                                                 </TableCell>
                                                 <TableCell>

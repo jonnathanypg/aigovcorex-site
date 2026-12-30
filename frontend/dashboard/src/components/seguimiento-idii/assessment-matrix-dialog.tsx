@@ -211,7 +211,7 @@ export function AssessmentMatrixDialog({
         setIsLoadingCatalog(true);
         try {
             const [data, existingData] = await Promise.all([
-                milestonesService.getCatalogForChild(parseInt(childId)),
+                milestonesService.getCatalogForChild(parseInt(childId), recordDate || undefined),
                 milestonesService.getByChild(parseInt(childId))
             ]);
             

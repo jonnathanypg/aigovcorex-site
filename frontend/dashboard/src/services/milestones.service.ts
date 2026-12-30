@@ -44,8 +44,10 @@ export const milestonesService = {
         return data;
     },
 
-    async getCatalogForChild(childId: number) {
-        const { data } = await api.get(`/api/milestones/catalog/child/${childId}`);
+    async getCatalogForChild(childId: number, recordDate?: string) {
+        const { data } = await api.get(`/api/milestones/catalog/child/${childId}`, {
+            params: recordDate ? { record_date: recordDate } : undefined,
+        });
         return data;
     },
 

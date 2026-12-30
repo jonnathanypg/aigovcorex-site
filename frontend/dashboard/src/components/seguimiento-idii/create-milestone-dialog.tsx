@@ -114,7 +114,7 @@ export function CreateMilestoneDialog({ children, onSuccess, milestoneIdToEdit, 
         const fetchDetails = async () => {
             try {
                 const [catData, childData] = await Promise.all([
-                    milestonesService.getCatalogForChild(parseInt(childId)),
+                    milestonesService.getCatalogForChild(parseInt(childId), recordDate || undefined),
                     milestonesService.getByChild(parseInt(childId))
                 ]);
                 setCatalogData(catData.catalog);
@@ -124,7 +124,7 @@ export function CreateMilestoneDialog({ children, onSuccess, milestoneIdToEdit, 
             }
         };
         fetchDetails();
-    }, [childId, isOpen, keepOpen]);
+    }, [childId, recordDate, isOpen, keepOpen]);
 
     // Solo bloquear hitos ya registrados en la MISMA fecha (permite re-evaluaciones en nuevos periodos)
     const sameDateDescriptions = new Set<string>(

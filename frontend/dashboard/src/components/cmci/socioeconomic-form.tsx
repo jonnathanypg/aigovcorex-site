@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { CMCI_LIST, SOCIO_WEIGHTS } from "@/lib/cmci/params";
+import { CMCI_LIST, SOCIO_WEIGHTS, NSE_DIMENSIONS, NSE_QUESTIONS } from "@/lib/cmci/params";
 import { computeSocioeconomic, ageMonths, type SocioInputs } from "@/lib/cmci/engine";
 import { cmciService } from "@/services/cmci.service";
 import { ChildSearchSelect, type ChildOption, type ChildFull } from "@/components/cmci/child-search-select";
@@ -45,6 +45,10 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
   const [situacionLaboral, setSituacionLaboral] = useState("Empleo informal");
   const [educacion, setEducacion] = useState("Secundaria incompleta");
   const [servicios, setServicios] = useState<boolean[]>([false, false, false, false, false, false]);
+  const [nseAnswers, setNseAnswers] = useState<Record<string, string>>({});
+  const [nbi, setNbi] = useState<{ vivienda: boolean; hacinamiento: boolean; servicios: boolean; educacion: boolean; dependencia: boolean }>({
+    vivienda: false, hacinamiento: false, servicios: false, educacion: false, dependencia: false,
+  });
   const [childId, setChildId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -182,7 +186,9 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
     integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad,
     trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda,
     situacionLaboral, educacion, servicios, bono: "Sí", ayuda: "No",
-  }), [integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad, trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda, situacionLaboral, educacion, servicios]);
+    ...(Object.keys(nseAnswers).length > 0 ? { nseAnswers } : {}),
+    nbi,
+  }), [integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad, trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda, situacionLaboral, educacion, servicios, nseAnswers, nbi]);
 
   const r = useMemo(() => computeSocioeconomic(inputs), [inputs]);
   const edad = nacimiento ? ageMonths(nacimiento, fecha) : 0;
@@ -298,10 +304,66 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
       </div>
 
       <Card>
+        <CardHeader>
+          <CardTitle>Evaluación CMCI 2026 — NSE INEC (25 preguntas) y NBI (5 carencias)</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Pobreza por ingresos INEC: <b>{r.povertyStatus}</b> (${r.E19.toFixed(2)}/pers) ·
+            NSE respondidas: <b>{r.nseAnswered ?? 0}/25</b> {r.nseStratum ? `· Estrato ${r.nseStratum} (${r.nseScore} pts)` : ""} ·
+            NBI: <b>{r.nbiCount ?? 0} carencias</b>
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs bg-muted/30 p-3 rounded-lg border">
+            {(["vivienda", "hacinamiento", "servicios", "educacion", "dependencia"] as const).map((k) => (
+              <label key={k} className="flex items-center gap-1.5 cursor-pointer capitalize">
+                <input
+                  type="checkbox"
+                  className="rounded"
+                  checked={nbi[k]}
+                  onChange={() => setNbi((prev) => ({ ...prev, [k]: !prev[k] }))}
+                />
+                <span>NBI {k}</span>
+              </label>
+            ))}
+          </div>
+          <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+            {NSE_DIMENSIONS.map((dim) => {
+              const qs = NSE_QUESTIONS.filter((q) => q.dim === dim.name);
+              return (
+                <div key={dim.name} className="border rounded-lg p-3 space-y-2">
+                  <div className="text-xs font-semibold text-primary">{dim.name} (máx. {dim.max_score} pts)</div>
+                  <div className="grid gap-2 md:grid-cols-2">
+                    {qs.map((q) => (
+                      <div key={q.id} className="space-y-1">
+                        <Label className="text-[11px]">{q.id} · {q.question}</Label>
+                        <Select
+                          value={nseAnswers[q.id] || ""}
+                          onValueChange={(val) => setNseAnswers((prev) => ({ ...prev, [q.id]: val }))}
+                        >
+                          <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                          <SelectContent>
+                            {q.options.map((o) => (
+                              <SelectItem key={o.text} value={o.text} className="text-xs">{o.text}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <CardTitle>Puntaje Socioeconómico Consolidado</CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">Puntaje ponderado (100 = mejor condición socioeconómica)</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {r.suggestedPriority ? `Prioridad sugerida: ${r.suggestedPriority}` : "Complete las 25 preguntas NSE para clasificación consolidada CMCI 2026"}
+            </p>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-2xl font-black text-primary">{r.total.toFixed(1)} pts</span>

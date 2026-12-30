@@ -425,6 +425,18 @@ export const cmciService = {
     }
   },
 
+  async updateMonthlyReport(
+    reportId: number,
+    body: { conclusions_auto?: string; educator_notes?: string }
+  ): Promise<{ id: number; conclusions_auto: string; educator_notes: string; print_view: MonthlyReportDetail["print_view"] }> {
+    try {
+      const { data } = await api.put(`/api/cmci/monthly-reports/${reportId}`, body);
+      return data;
+    } catch (err) {
+      throw toApiError(err, "Error al actualizar conclusiones del informe mensual");
+    }
+  },
+
   async deleteMonthlyReport(reportId: number): Promise<{ message: string; id: number }> {
     try {
       const { data } = await api.delete<{ message: string; id: number }>(`/api/cmci/monthly-reports/${reportId}`);

@@ -255,10 +255,10 @@ def get_milestones_for_age(age_months):
         return MILESTONES_CATALOG["18-24"]
     elif age < 36.5:
         return MILESTONES_CATALOG["24-36"]
-    elif age < 42.5:
+    elif age < 48.5:
         return MILESTONES_CATALOG["36-42"]
     else:
-        # Fallback for children older than 42 months (standard IDII ends at 36-42)
+        # Fallback for children 4+ years old (48.5+ months)
         return MILESTONES_CATALOG.get("48-60", MILESTONES_CATALOG["36-42"])
 
 

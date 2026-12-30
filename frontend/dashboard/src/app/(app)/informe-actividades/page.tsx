@@ -82,6 +82,8 @@ export default function InformeActividadesPage() {
   // Preview dialog state
   const [previewReport, setPreviewReport] = useState<MonthlyReportDetail | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [editedConclusions, setEditedConclusions] = useState("");
+  const [isSavingConclusions, setIsSavingConclusions] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
   // Initialize dates and user role
@@ -169,6 +171,7 @@ export default function InformeActividadesPage() {
     try {
       const detail = await cmciService.getMonthlyReport(reportId);
       setPreviewReport(detail);
+      setEditedConclusions(detail.conclusions_auto || "");
     } catch (err: any) {
       console.error("Error fetching report detail:", err);
       toast.error("Error al cargar la vista previa del informe.");
@@ -636,14 +639,47 @@ export default function InformeActividadesPage() {
                 </div>
               )}
 
-              {/* Automatic Conclusions from LLM */}
+              {/* Automatic Conclusions from LLM (Editable by Educator) */}
               <div className="space-y-1.5">
-                <h4 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Conclusiones y Logros Automáticos (IA)
-                </h4>
-                <div className="p-3 rounded-lg border bg-amber-500/5 border-amber-500/20 text-xs leading-relaxed text-foreground whitespace-pre-line">
-                  {previewReport.conclusions_auto || "Sin conclusiones registradas."}
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" /> 4 · Conclusiones y Logros del Período (Editable)
+                  </h4>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    disabled={isSavingConclusions || editedConclusions === (previewReport.conclusions_auto || "")}
+                    onClick={async () => {
+                      setIsSavingConclusions(true);
+                      try {
+                        const updated = await cmciService.updateMonthlyReport(previewReport.id, {
+                          conclusions_auto: editedConclusions,
+                        });
+                        setPreviewReport((prev) =>
+                          prev
+                            ? { ...prev, conclusions_auto: updated.conclusions_auto, print_view: updated.print_view }
+                            : prev
+                        );
+                        toast.success("Conclusiones actualizadas correctamente.");
+                      } catch (err: any) {
+                        toast.error(err.message || "No se pudieron guardar las conclusiones.");
+                      } finally {
+                        setIsSavingConclusions(false);
+                      }
+                    }}
+                  >
+                    {isSavingConclusions ? "Guardando..." : "Guardar conclusiones"}
+                  </Button>
                 </div>
+                <Textarea
+                  value={editedConclusions}
+                  onChange={(e) => setEditedConclusions(e.target.value)}
+                  rows={5}
+                  placeholder="Puede ajustar o redactar aquí las conclusiones y logros del período antes de imprimir..."
+                  className="text-xs leading-relaxed bg-amber-500/5 border-amber-500/20"
+                />
               </div>
 
               {/* Educator Notes */}

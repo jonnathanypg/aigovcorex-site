@@ -251,11 +251,20 @@ class MonthlyReportService:
             ).count()
         nutrition_n = 0
         if child_ids:
-            nutrition_n = NutritionDaily.query.filter(
+            nutrition_n += NutritionDaily.query.filter(
                 NutritionDaily.child_id.in_(child_ids),
                 NutritionDaily.date >= period_start,
                 NutritionDaily.date <= period_end,
             ).count()
+            try:
+                from models.nutrition import ChildNutritionalAssessment
+                nutrition_n += ChildNutritionalAssessment.query.filter(
+                    ChildNutritionalAssessment.child_id.in_(child_ids),
+                    ChildNutritionalAssessment.assessment_date >= period_start,
+                    ChildNutritionalAssessment.assessment_date <= period_end,
+                ).count()
+            except Exception:
+                pass
 
         def _clean_planning_dict(p_dict):
             raw = p_dict.get('indicadores_logro')

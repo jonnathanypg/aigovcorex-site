@@ -163,6 +163,45 @@ def get_monthly_report(report_id):
         return jsonify({'error': str(e)}), 500
 
 
+@cmci_reports_bp.route('/monthly-reports/<int:report_id>', methods=['PUT', 'PATCH'])
+@tenant_required
+def update_monthly_report(report_id):
+    """Permite a la educadora editar las conclusiones (Sección 4) y observaciones del informe."""
+    from models.cmci import MonthlyReport
+    from services.monthly_report_service import MonthlyReportService, validate_educator_notes
+    try:
+        user = TenantContext.get_current_user()
+        r = MonthlyReport.query.get(report_id)
+        if not r:
+            return jsonify({'error': 'Informe no encontrado'}), 404
+        if is_catering(user):
+            return jsonify({"error": "Rol catering: solo menú e ingesta diaria"}), 403
+        site_err = _ensure_site_access(user, r.center_id)
+        if site_err:
+            return site_err
+        if not is_multi_center_role(user) and r.educator_id != user.id:
+            return jsonify({'error': 'Sin acceso'}), 403
+        data = request.get_json() or {}
+        if 'conclusions_auto' in data and data['conclusions_auto'] is not None:
+            r.conclusions_auto = str(data['conclusions_auto']).strip()
+        if 'educator_notes' in data and data['educator_notes'] is not None:
+            r.educator_notes = validate_educator_notes(data['educator_notes'])
+        db.session.commit()
+        return jsonify({
+            'message': 'Informe actualizado',
+            'id': r.id,
+            'conclusions_auto': r.conclusions_auto,
+            'educator_notes': r.educator_notes,
+            'print_view': MonthlyReportService.print_view(r),
+        }), 200
+    except ValueError as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
 @cmci_reports_bp.route('/monthly-reports/<int:report_id>', methods=['DELETE'])
 @tenant_required
 def delete_monthly_report(report_id):

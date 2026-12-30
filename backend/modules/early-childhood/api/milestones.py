@@ -114,7 +114,20 @@ def get_catalog_for_child(user, child_id):
         if not child:
             return jsonify({'error': 'Niño no encontrado'}), 404
         
-        age_months = child.age_months or 0
+        record_date_str = request.args.get('record_date') or request.args.get('date')
+        age_months = None
+        if record_date_str and child.birth_date:
+            try:
+                ref_date = datetime.strptime(record_date_str[:10], '%Y-%m-%d').date()
+                delta_days = (ref_date - child.birth_date).days
+                if delta_days >= 0:
+                    age_months = round(delta_days / 30.4375, 2)
+            except ValueError:
+                pass
+        if age_months is None:
+            age_months = getattr(child, 'age_months_precise', None)
+            if age_months is None:
+                age_months = child.age_months or 0
         catalog = get_milestones_for_age(age_months)
         
         return jsonify({

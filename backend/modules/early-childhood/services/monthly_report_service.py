@@ -78,7 +78,8 @@ class MonthlyReportService:
     @staticmethod
     def compose(educator_id=None, user_id=None, report_type='educadora',
                 period_start=None, period_end=None, tenant_id=None,
-                educator_notes='', redact_with_llm=True):
+                educator_notes='', redact_with_llm=True,
+                conclusions_manual=None):
         """
         Arma el informe mensual. educator_id|user_id alias del mismo autor.
         Retorna dict serializable (no persiste; ver compose_and_save).
@@ -230,22 +231,23 @@ class MonthlyReportService:
                         'motivo': reason_str
                     })
 
-        # 5. Hitos IDII + salud + nutrición del periodo (agregados para conclusiones)
-        milestones = Milestone.query.filter(
-            Milestone.record_date >= period_start,
-            Milestone.record_date <= period_end,
-        )
-        if center_id:
-            milestones = milestones.filter(Milestone.tenant_id == center_id)
-        milestones = milestones.all()
+        # 5. Hitos IDII + salud + nutrición del periodo (solo de los niños del ámbito del informe)
+        if child_ids:
+            milestones = Milestone.query.filter(
+                Milestone.child_id.in_(child_ids),
+                Milestone.record_date >= period_start,
+                Milestone.record_date <= period_end,
+            ).all()
+        else:
+            milestones = []
         by_level = {}
         for m in milestones:
             by_level[m.achievement_level] = by_level.get(m.achievement_level, 0) + 1
 
         health_n = 0
-        if center_id:
+        if child_ids:
             health_n = HealthRecord.query.filter(
-                HealthRecord.tenant_id == center_id,
+                HealthRecord.child_id.in_(child_ids),
                 HealthRecord.record_date >= period_start,
                 HealthRecord.record_date <= period_end,
             ).count()
@@ -334,24 +336,29 @@ class MonthlyReportService:
             'registros_nutricion': nutrition_n,
         }
 
-        # 6. conclusions_auto: template determinista con agregados
-        detalle_egresos_texto = f" ({n_activos} activos al corte y {n_egresados} egresados durante el período)" if n_egresados > 0 else f" ({n_activos} activos al corte)"
-        if report_type == 'educadora':
-            riesgo_texto = f"{len(plannings)} planificaciones lúdicas."
+        # 6. conclusions_auto: si la educadora redactó conclusiones abiertas, se respetan tal cual;
+        # caso contrario, se usa plantilla determinista (y opcionalmente LLM).
+        manual_text = str(conclusions_manual).strip() if conclusions_manual is not None else ''
+        if manual_text:
+            conclusions_auto = manual_text
         else:
-            riesgo_texto = (
-                f"{len(plannings)} planificaciones lúdicas, {len(interventions)} intervenciones familiares "
-                f"y se identificaron {risk_cases} casos de riesgo."
+            detalle_egresos_texto = f" ({n_activos} activos al corte y {n_egresados} egresados durante el período)" if n_egresados > 0 else f" ({n_activos} activos al corte)"
+            if report_type == 'educadora':
+                riesgo_texto = f"{len(plannings)} planificaciones lúdicas."
+            else:
+                riesgo_texto = (
+                    f"{len(plannings)} planificaciones lúdicas, {len(interventions)} intervenciones familiares "
+                    f"y se identificaron {risk_cases} casos de riesgo."
+                )
+            template = (
+                f"Entre el {period_start.isoformat()} y el {period_end.isoformat()}, "
+                f"tuvimos el placer de atender a {n_usuarios_atendidos} usuarios{detalle_egresos_texto}, "
+                f"logrando una tasa de asistencia del {att_rate}%. Durante este mes, se llevaron a cabo "
+                f"{riesgo_texto} Evaluaciones de desarrollo: "
+                f"{len(milestones)} ({', '.join(f'{k}: {v}' for k, v in by_level.items()) or 'sin registros'}). "
+                f"Salud: {health_n} registros. Nutrición: {nutrition_n} registros."
             )
-        template = (
-            f"Entre el {period_start.isoformat()} y el {period_end.isoformat()}, "
-            f"tuvimos el placer de atender a {n_usuarios_atendidos} usuarios{detalle_egresos_texto}, "
-            f"logrando una tasa de asistencia del {att_rate}%. Durante este mes, se llevaron a cabo "
-            f"{riesgo_texto} Evaluaciones de desarrollo: "
-            f"{len(milestones)} ({', '.join(f'{k}: {v}' for k, v in by_level.items()) or 'sin registros'}). "
-            f"Salud: {health_n} registros. Nutrición: {nutrition_n} registros."
-        )
-        conclusions_auto = _llm_redact(template) if redact_with_llm else template
+            conclusions_auto = _llm_redact(template) if redact_with_llm else template
         notes_clean = validate_educator_notes(educator_notes)
 
         return {'payload': payload, 'conclusions_auto': conclusions_auto,
@@ -361,7 +368,7 @@ class MonthlyReportService:
     def compose_and_save(educator_id=None, user_id=None, report_type='educadora',
                          period_start=None, period_end=None, tenant_id=None,
                          educator_notes='', redact_with_llm=True,
-                         status='borrador'):
+                         status='borrador', conclusions_manual=None):
         """Compose + persiste MonthlyReport. Retorna el modelo."""
         from models import db
         from models.cmci import MonthlyReport
@@ -370,7 +377,8 @@ class MonthlyReportService:
         built = MonthlyReportService.compose(
             educator_id=educator_id, user_id=user_id, report_type=report_type,
             period_start=period_start, period_end=period_end, tenant_id=tenant_id,
-            educator_notes=educator_notes, redact_with_llm=redact_with_llm)
+            educator_notes=educator_notes, redact_with_llm=redact_with_llm,
+            conclusions_manual=conclusions_manual)
         author_id = educator_id or user_id
         author = User.query.get(author_id)
         center_id = tenant_id or (author.tenant_id if author else None)

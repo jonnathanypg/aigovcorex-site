@@ -293,8 +293,10 @@ def compute(data, params):
     subscores = [b62, b63, b64, b65, b66, b67, b68]
     legacy_e62 = sum(s * w for s, w in zip(subscores, weights)) if weights else 0.0
 
-    # Determinar si es ficha CMCI 2026 (tiene nse_answers o fuentes_ingreso o nbi explícito)
-    is_cmci_2026 = bool(nse_answers) or bool(fuentes) or isinstance(data.get("nbi"), dict)
+    # Determinar si es ficha CMCI 2026 (tiene nse_answers, fuentes_ingreso o alguna bandera NBI activa)
+    nbi_raw = data.get("nbi")
+    has_nbi_flags = isinstance(nbi_raw, dict) and any(bool(v) for v in nbi_raw.values())
+    is_cmci_2026 = bool(nse_answers) or bool(fuentes) or has_nbi_flags
 
     if is_cmci_2026:
         fse_complete = bool(nse["complete"] and integrantes > 0)

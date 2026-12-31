@@ -88,7 +88,8 @@ def compose_monthly_report():
             educator_id=data.get('educator_id') or user.id,
             report_type=report_type, period_start=ps, period_end=pe,
             tenant_id=center_id, educator_notes=data.get('educator_notes', ''),
-            redact_with_llm=data.get('redact_with_llm', True))
+            redact_with_llm=data.get('redact_with_llm', True),
+            conclusions_manual=data.get('conclusions_manual') or data.get('conclusions_auto'))
         return jsonify({'message': 'Informe mensual compuesto',
                         'report_id': report.id, 'report_type': report_type,
                         'conclusions_auto': report.conclusions_auto}), 201

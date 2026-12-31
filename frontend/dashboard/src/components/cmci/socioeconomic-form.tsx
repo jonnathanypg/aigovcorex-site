@@ -182,13 +182,17 @@ export function SocioeconomicForm({ recordId }: { recordId?: string } = {}) {
     toast({ title: "Niño/a vinculado", description: `${opt.full_name} — sin ficha socioeconómica previa, formulario listo en blanco.` });
   };
 
-  const inputs: SocioInputs = useMemo(() => ({
-    integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad,
-    trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda,
-    situacionLaboral, educacion, servicios, bono: "Sí", ayuda: "No",
-    ...(Object.keys(nseAnswers).length > 0 ? { nseAnswers } : {}),
-    nbi,
-  }), [integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad, trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda, situacionLaboral, educacion, servicios, nseAnswers, nbi]);
+  const inputs: SocioInputs = useMemo(() => {
+    const hasNse = Object.keys(nseAnswers).length > 0;
+    const hasNbi = Object.values(nbi).some(Boolean);
+    return {
+      integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad,
+      trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda,
+      situacionLaboral, educacion, servicios, bono: "Sí", ayuda: "No",
+      ...(hasNse ? { nseAnswers } : {}),
+      ...(hasNse || hasNbi ? { nbi } : {}),
+    };
+  }, [integrantes, menores5, de5a17, adultos, mayores, discapacidad, enfermedad, trabajan, generanIngreso, dormitorios, ingresos, egresos, tenencia, tipoVivienda, situacionLaboral, educacion, servicios, nseAnswers, nbi]);
 
   const r = useMemo(() => computeSocioeconomic(inputs), [inputs]);
   const edad = nacimiento ? ageMonths(nacimiento, fecha) : 0;

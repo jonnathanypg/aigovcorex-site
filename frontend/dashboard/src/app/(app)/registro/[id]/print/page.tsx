@@ -193,6 +193,19 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
   const birthHeight = c.birth_height ?? null;
   const zWeight = growth?.z_score_weight ?? null;
   const zHeight = growth?.z_score_height ?? null;
+  const nutDiag = text(growth?.nutritional_status || growth?.diagnosis || growth?.diagnostico_nutricional);
+  const isNutAguda = (zWeight !== null && zWeight < -2) || /aguda|bajo peso/i.test(nutDiag);
+  const isNutCronica = (zHeight !== null && zHeight < -2) || /cr[oó]nica|baja talla/i.test(nutDiag);
+  const isNutSobrepeso = (zWeight !== null && zWeight > 2 && zWeight <= 3) || /sobrepeso/i.test(nutDiag);
+  const isNutObesidad = (zWeight !== null && zWeight > 3) || /obesidad/i.test(nutDiag);
+  const isNutNormal =
+    !isNutAguda &&
+    !isNutCronica &&
+    !isNutSobrepeso &&
+    !isNutObesidad &&
+    ((zWeight !== null && zWeight >= -2 && zWeight <= 2) ||
+      (zWeight === null && zHeight !== null && zHeight >= -2) ||
+      /normal/i.test(nutDiag));
   const bloodType = text(c.blood_type) || text(medProfile.blood_type);
 
   // Salud: datos del niño + perfil médico (si existe).
@@ -207,7 +220,7 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
   const hasVaccineData = Boolean(vaccineSummary && vaccineSummary.total > 0);
   const vaccineComplete = hasVaccineData ? Boolean(vaccineSummary?.complete) : null;
 
-  const hasNutritionData = zWeight !== null || zHeight !== null;
+  const hasNutritionData = zWeight !== null || zHeight !== null || Boolean(nutDiag);
   const vulnerabilityTotal = lastVuln?.total != null ? Number(lastVuln.total) : null;
   const vulnerabilitySem = text(lastVuln?.semaphore).toUpperCase();
   const vulnerabilityPriority = text(lastVuln?.priority);
@@ -423,11 +436,11 @@ export default function RegistroPrintPage({ params }: { params: { id: string } }
                       <td colSpan={3} className="py-0.5 px-2">
                         {hasNutritionData ? (
                           <span className="inline-flex flex-wrap gap-x-4 gap-y-0.5">
-                            <span>{zWeight !== null && zWeight >= -2 && zWeight <= 2 ? "☑" : "☐"} Normal</span>
-                            <span>{zWeight !== null && zWeight < -2 ? "☑" : "☐"} Desnutrición aguda</span>
-                            <span>{zHeight !== null && zHeight < -2 ? "☑" : "☐"} Desnutrición crónica</span>
-                            <span>{zWeight !== null && zWeight > 2 && zWeight <= 3 ? "☑" : "☐"} Sobrepeso</span>
-                            <span>{zWeight !== null && zWeight > 3 ? "☑" : "☐"} Obesidad</span>
+                            <span>{isNutNormal ? "☑" : "☐"} Normal</span>
+                            <span>{isNutAguda ? "☑" : "☐"} Desnutrición aguda</span>
+                            <span>{isNutCronica ? "☑" : "☐"} Desnutrición crónica</span>
+                            <span>{isNutSobrepeso ? "☑" : "☐"} Sobrepeso</span>
+                            <span>{isNutObesidad ? "☑" : "☐"} Obesidad</span>
                           </span>
                         ) : null}
                       </td>

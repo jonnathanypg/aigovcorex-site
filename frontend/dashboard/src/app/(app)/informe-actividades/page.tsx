@@ -83,6 +83,7 @@ export default function InformeActividadesPage() {
   const [previewReport, setPreviewReport] = useState<MonthlyReportDetail | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [editedConclusions, setEditedConclusions] = useState("");
+  const [editedNotes, setEditedNotes] = useState("");
   const [isSavingConclusions, setIsSavingConclusions] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
@@ -172,6 +173,7 @@ export default function InformeActividadesPage() {
       const detail = await cmciService.getMonthlyReport(reportId);
       setPreviewReport(detail);
       setEditedConclusions(detail.conclusions_auto || "");
+      setEditedNotes(detail.educator_notes || "");
     } catch (err: any) {
       console.error("Error fetching report detail:", err);
       toast.error("Error al cargar la vista previa del informe.");
@@ -650,27 +652,37 @@ export default function InformeActividadesPage() {
                     size="sm"
                     variant="outline"
                     className="h-7 text-xs"
-                    disabled={isSavingConclusions || editedConclusions === (previewReport.conclusions_auto || "")}
+                    disabled={
+                      isSavingConclusions ||
+                      (editedConclusions === (previewReport.conclusions_auto || "") &&
+                        editedNotes === (previewReport.educator_notes || ""))
+                    }
                     onClick={async () => {
                       setIsSavingConclusions(true);
                       try {
                         const updated = await cmciService.updateMonthlyReport(previewReport.id, {
                           conclusions_auto: editedConclusions,
+                          educator_notes: editedNotes,
                         });
                         setPreviewReport((prev) =>
                           prev
-                            ? { ...prev, conclusions_auto: updated.conclusions_auto, print_view: updated.print_view }
+                            ? {
+                                ...prev,
+                                conclusions_auto: updated.conclusions_auto,
+                                educator_notes: updated.educator_notes,
+                                print_view: updated.print_view,
+                              }
                             : prev
                         );
-                        toast.success("Conclusiones actualizadas correctamente.");
+                        toast.success("Conclusiones y observaciones actualizadas correctamente.");
                       } catch (err: any) {
-                        toast.error(err.message || "No se pudieron guardar las conclusiones.");
+                        toast.error(err.message || "No se pudieron guardar los cambios.");
                       } finally {
                         setIsSavingConclusions(false);
                       }
                     }}
                   >
-                    {isSavingConclusions ? "Guardando..." : "Guardar conclusiones"}
+                    {isSavingConclusions ? "Guardando..." : "Guardar cambios"}
                   </Button>
                 </div>
                 <Textarea
@@ -682,17 +694,19 @@ export default function InformeActividadesPage() {
                 />
               </div>
 
-              {/* Educator Notes */}
-              {previewReport.educator_notes && (
-                <div className="space-y-1.5">
-                  <h4 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">
-                    Observaciones Agregadas por la Educadora
-                  </h4>
-                  <div className="p-3 rounded-lg border bg-muted/30 text-xs leading-relaxed text-foreground whitespace-pre-line">
-                    {previewReport.educator_notes}
-                  </div>
-                </div>
-              )}
+              {/* Educator Notes (Editable) */}
+              <div className="space-y-1.5">
+                <h4 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">
+                  5 · Observaciones, Novedades y Recomendaciones Técnicas (Editable)
+                </h4>
+                <Textarea
+                  value={editedNotes}
+                  onChange={(e) => setEditedNotes(e.target.value)}
+                  rows={4}
+                  placeholder="Puede ajustar o agregar aquí las observaciones y recomendaciones técnicas antes de imprimir..."
+                  className="text-xs leading-relaxed bg-muted/30"
+                />
+              </div>
 
               {/* Paper Signatures Notice */}
               <div className="p-3 rounded-lg border border-dashed text-xs text-muted-foreground text-center bg-muted/10">
